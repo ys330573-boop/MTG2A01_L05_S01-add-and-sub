@@ -1,3 +1,57 @@
+/* [pause on hide] (user 2026-11-19) when the tab is switched / left (the page is hidden) the whole game pauses and goes
+   on from the same moment when it comes back: the voice-over, sounds and music stop where they are, every animation
+   (CSS and scripted) is frozen, and the game's own timers (the waits between lines, the 14 s idle hints, the hint
+   choreography) stop counting - each keeps its remaining time. Timers: window.setTimeout is wrapped so every timer can
+   be paused and re-armed with what is left; nothing else in the game changes. */
+(function pauseOnHide(){
+  const _st = window.setTimeout.bind(window), _ct = window.clearTimeout.bind(window);
+  const live = new Map(); let seq = 1e7, paused = false;
+  window.setTimeout = function(fn, ms){
+    if(typeof fn !== "function") return _st.apply(window, arguments);
+    const args = [].slice.call(arguments, 2), id = ++seq, d = Math.max(0, +ms || 0);
+    const t = { left:d, due:0, real:0 };
+    t.arm = () => { t.due = performance.now() + t.left; t.real = _st(() => { live.delete(id); fn.apply(window, args); }, t.left); };
+    live.set(id, t); if(!paused) t.arm();
+    return id;
+  };
+  window.clearTimeout = function(id){ const t = live.get(id); if(t){ _ct(t.real); live.delete(id); } else _ct(id); };
+  const media = new Set(), _play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function(){ media.add(this); return _play.apply(this, arguments); };
+  let held = [], frozen = [];
+  const pause = () => {
+    if(paused) return; paused = true; window.__gamePaused = true;
+    const now = performance.now();
+    live.forEach(t => { _ct(t.real); t.left = Math.max(0, t.due - now); });
+    held = []; media.forEach(m => { if(m.ended){ media.delete(m); return; } if(!m.paused){ try{ m.pause(); held.push(m); }catch(e){} } });
+    frozen = []; try{ document.getAnimations().forEach(a => { if(a.playState === "running"){ a.pause(); frozen.push(a); } }); }catch(e){}
+    try{ if(typeof _juiceAC !== "undefined" && _juiceAC && _juiceAC.state === "running") _juiceAC.suspend(); }catch(e){}
+    document.documentElement.classList.add("game-paused");
+  };
+  const resume = () => {
+    if(!paused) return; paused = false; window.__gamePaused = false;
+    document.documentElement.classList.remove("game-paused");
+    frozen.forEach(a => { try{ if(a.playState === "paused") a.play(); }catch(e){} }); frozen = [];
+    held.forEach(m => { try{ const r = _play.call(m); if(r && r.catch) r.catch(() => {}); }catch(e){} }); held = [];
+    try{ if(typeof _juiceAC !== "undefined" && _juiceAC && _juiceAC.state === "suspended") _juiceAC.resume(); }catch(e){}
+    live.forEach(t => t.arm());
+  };
+  document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else resume(); });
+  window.addEventListener("pagehide", pause); window.addEventListener("pageshow", () => { if(!document.hidden) resume(); });
+  window.__gamePause = pause; window.__gameResume = resume;
+  /* [VO watchdog] a voice-over the browser stops by itself in the middle (seen as an Audio left paused, not ended, while
+     the game still waits for its end - e.g. an interruption on a phone) would hold the game forever: it is started again,
+     and if it still will not play after a few tries it counts as over, so the game always goes on */
+  let stuck = 0, stuckEl = null;
+  setInterval(() => {
+    try{
+      const a = (typeof currentAudio !== "undefined") ? currentAudio : null;
+      if(!a || paused || document.hidden || document.documentElement.classList.contains("ask-rotate") || !(typeof isPlaying !== "undefined" && isPlaying) || !a.paused || a.ended || !(a.currentTime > 0)){ stuck = 0; stuckEl = a; return; }
+      if(stuckEl !== a){ stuckEl = a; stuck = 0; }
+      if(++stuck <= 3){ const r = _play.call(a); if(r && r.catch) r.catch(() => {}); return; }
+      stuck = 0; if(a.onended) a.onended(new Event("ended"));
+    }catch(e){}
+  }, 1000);
+})();
 const CARD = JSON.parse(document.getElementById('cardData').textContent);
   const AUDIO_EXT = (CARD.assets && CARD.assets.audio_ext) || "mp3";  // .mp3 (maths) / .ogg (Hindi FLN)
   const IMG_EXT   = (CARD.assets && CARD.assets.img_ext)   || "png";  // .png (working) / .webp (delivered/FLN) — twin of AUDIO_EXT (fixes A3)
@@ -4379,10 +4433,12 @@ SlideModules.PICK_SENTENCE = {
     /* [G3/G4 idle] (user 2026-11-19) 14 s with no tap and no voice-over: the instruction VO (q_vo, "इस कहानी के लिए सही
        संख्या वाक्य पर टैप करिए।") is played - and again after every further 14 s of quiet. Any VO (the hint, a replay) or a tap
        restarts the count. It stops once the answer is shown or picked. */
-    let quietAt = performance.now();
+    let quietAt = performance.now(), lastTick = quietAt;
     const idleIv = setInterval(() => {
       if(!alive() || state.locked || revealed){ clearInterval(idleIv); return; }
       const now = performance.now();
+      if(window.__gamePaused){ quietAt += now - lastTick; lastTick = now; return; }   // (paused: the count stands still)
+      lastTick = now;
       if(busy || isPlaying || speakerBusy()){ quietAt = now; return; }
       if(now - quietAt < 14000) return;
       quietAt = now; state.nudgeUsed = true; state.scaffoldLevel = Math.max(state.scaffoldLevel, 1);
@@ -4608,10 +4664,12 @@ SlideModules.PICK_STORY = {
     const endIntro = smOnce(() => { cards.forEach(showCard); free(); eqc.classList.remove("lit", "lit-all"); cards.forEach(x => { x.classList.remove("reading"); smKaraokeClear(x); }); setSwMood("point"); });
     /* [P3/P4 idle] (user 2026-11-19) 14 s with no tap and no voice-over: "इस संख्या वाक्य के लिए सही कहानी पर टैप करिए।"
        (data.idle_vo), again after every further 14 s of quiet (as G3/G4); stops once the answer is shown or picked */
-    let quietAt = performance.now();
+    let quietAt = performance.now(), lastTick = quietAt;
     const idleIv = setInterval(() => {
       if(!alive() || state.locked || revealed){ clearInterval(idleIv); return; }
       const now = performance.now();
+      if(window.__gamePaused){ quietAt += now - lastTick; lastTick = now; return; }   // (paused: the count stands still)
+      lastTick = now;
       if(isPlaying || speakerBusy() || cards.some(x => x.classList.contains("sm-hold"))){ quietAt = now; return; }
       if(now - quietAt < 14000 || !d.idle_vo) return;
       quietAt = now; state.nudgeUsed = true; state.scaffoldLevel = Math.max(state.scaffoldLevel, 1);
