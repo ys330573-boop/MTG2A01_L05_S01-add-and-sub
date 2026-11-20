@@ -4761,6 +4761,39 @@ function smCam(layer, to, ms, ease, hold){
   });
   return out;
 }
+/* [chase camera] (user 2026-11-20: "camera movement like Temple Run") while Swiftie runs up the carpet to a gate the
+   camera runs with her, just behind: it pushes in as she goes, keeping her low in the middle of the screen at nearly the
+   same size while the hall and the gate rush towards her, and it arrives framing the gate big with her at its foot.
+   The gate page carries on from that same framing (SM_CHASE_END), and the portal flies on from it. */
+const SM_CHASE_S = 2.6, SM_CHASE_Y = 690;   // the zoom at the gate, and where her feet then stand on screen
+const SM_CHASE_END = smCamOn({ x:SM_GATE_FOOT.cx, y:SM_GATE_FOOT.bottom }, SM_CHASE_S, 666.5, SM_CHASE_Y);
+// the camera at each of the run's n+1 keyframes (smRunKf's depth pacing): she runs from feet (x0,y0) - on screen there
+// at the start - to the gate foot, shrinking (in the hall) to s1; on screen she shrinks only from 1 to SM_CHASE_S*s1
+function smChaseKf(x0, y0, s1, n){
+  const out = [];
+  for(let k = 0; k <= n; k++){
+    const sc = 1 / (1 + (1 / s1 - 1) * k / n), p = (1 - sc) / (1 - s1);
+    const fx = x0 + (SM_GATE_FOOT.cx - x0) * p, fy = y0 + (SM_GATE_FOOT.bottom - y0) * p;
+    // her size on screen: she keeps it for most of the run (the camera keeps up with her), and only near the gate does
+    // she get smaller, down to SM_CHASE_S*s1 - the gate is what grows
+    const z = (1 - (1 - SM_CHASE_S * s1) * Math.pow(p, 3)) / sc;
+    const c = smCamOn({ x:fx, y:fy }, +z.toFixed(4), x0 + (666.5 - x0) * p, y0 + (SM_CHASE_Y - y0) * p);
+    // the hall picture must always cover the whole screen (no edge showing)
+    c.x = +Math.min(0, Math.max(1333 * (1 - c.s), c.x)).toFixed(1); c.y = +Math.min(0, Math.max(750 * (1 - c.s), c.y)).toFixed(1);
+    out.push(c);
+  }
+  return out;
+}
+// run the camera (the hall + `layer`) along a list of camera keyframes, in step with a run of the same ms / easing
+function smCamPath(layer, cams, ms, ease){
+  const out = [];
+  [$("smPalaceBg"), layer].forEach(el => { if(!el) return;
+    el.getAnimations().filter(a => !(window.CSSTransition && a instanceof CSSTransition)).forEach(a => a.cancel());
+    el.style.transformOrigin = "0 0"; el.style.transform = smCamTf(cams[cams.length - 1]);
+    out.push(el.animate(cams.map(c => ({ transform:smCamTf(c) })), { duration:ms, easing:ease }));
+  });
+  return out;
+}
 // walking away up the hall to (dx,dy), shrinking to s1: an even pace in depth (so it slows on screen as he gets
 // smaller), a little bob and sway in every step. Uses translate/scale/rotate so CSS can hold the end pose.
 function smWalkKf(dx, dy, s1, steps, ox, oy){
@@ -4908,10 +4941,11 @@ SlideModules.PALACE_SCENE = {
         if(front.classList.contains("talker") && !rm){
           /* the intro Swiftie runs there: the running sprite (framed like the back view, so it takes its place) loops
              its stride while it moves up the carpet and shrinks into the distance, and stands still on arrival */
-          const ms = 3800;
-          smRunAs(back, smRunKf(dx, dy, SM_GATE_FOOT.h / H, 24), ms, "cubic-bezier(.35,.1,.55,1)", () => {
+          const ms = 3800, EASE = "cubic-bezier(.35,.1,.55,1)";
+          smRunAs(back, smRunKf(dx, dy, SM_GATE_FOOT.h / H, 24), ms, EASE, () => {
             if(!alive()) return; window.__palArrive = toGate.id; completeSlide(true); }, { mirror:true });
-          // (no camera zoom - the screen stays on the whole hall; only he runs)
+          // the camera runs with her (Temple Run): from her feet to the gate's, pushing in all the way
+          smCamPath(cam, smChaseKf(parseFloat(back.style.left) + W / 2, top + H, SM_GATE_FOOT.h / H, 24), ms, EASE);
           return;
         }
         const ms = T(4800);
@@ -5044,8 +5078,8 @@ SlideModules.STORY_FILL = {
     // at the gate with the camera in close, else he starts at the near left with the whole hall in view
     const cam = smEl("div", "sm-cam"); left.appendChild(cam); cam.appendChild(door); cam.appendChild(sw);
     const arrived = window.__palArrive === slide.id; window.__palArrive = null;
-    // [no zoom] the camera stays on the whole hall (user 2026-11-17): only Swiftie moves, the screen does not zoom in
-    smCam(cam, null, 0); if(arrived) wrap.classList.add("atgate");
+    // [chase camera] she arrives with the camera close behind her (user 2026-11-20); before her run it shows the whole hall
+    smCam(cam, arrived ? SM_CHASE_END : null, 0); if(arrived) wrap.classList.add("atgate");
     const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), quick = gi > 0;
     let staging = true, ff = rm, cur = null, pend = null;
     const dur = ms => ff ? 0 : Math.round(quick ? ms * .65 : ms);
@@ -5060,14 +5094,15 @@ SlideModules.STORY_FILL = {
       const walkUp = (fn) => {
         if(arrived){ wait(350, fn); return; }
         if(!ff){   // he runs up the carpet (the running sprite), and stands at the gate
-          const ms = 2800, a = smRunAs(sw, smRunKf(333, -333, SM_GATE_S, 20, SM_CARPET_X, 12), ms, "cubic-bezier(.35,.1,.55,1)", (run) => {
+          const ms = 2800, EASE = "cubic-bezier(.35,.1,.55,1)", a = smRunAs(sw, smRunKf(333, -333, SM_GATE_S, 20, SM_CARPET_X, 12), ms, EASE, (run) => {
             cur = null; wrap.classList.add("atgate"); sw.style.visibility = ""; run.remove(); if(alive()) fn(); });
-          cur = [a];
+          // the camera runs with her (feet at the carpet's middle, the bottom of the screen -> the gate's foot)
+          cur = [a].concat(smCamPath(cam, smChaseKf(SM_GATE_FOOT.cx, 742, SM_GATE_S, 20), ms, EASE));
           return;
         }
         const ms = ff ? 0 : 3400, a = sw.animate(smWalkKf(333, -333, SM_GATE_S, 7, SM_CARPET_X, 12), { duration:ms, easing:"cubic-bezier(.3,0,.7,1)", fill:"forwards" });
         cur = [a];
-        a.onfinish = () => { cur = null; wrap.classList.add("atgate"); a.cancel(); if(alive()) fn(); };
+        a.onfinish = () => { cur = null; wrap.classList.add("atgate"); a.cancel(); smCam(cam, SM_CHASE_END, 0); if(alive()) fn(); };
       };
       walkUp(() => wait(1000, () => {   // he stands at the gate for a second first
         // 2 · the gate's jewel glows
@@ -5132,7 +5167,7 @@ SlideModules.STORY_FILL = {
           // [gate to gate] Swiftie has stepped into the portal: the camera never pulls back. It eases on towards the portal
           // while the "gate passed" line plays, then flies through it after him into the next hall (smThroughPortal).
           smLater(alive, 2950, () => {
-            const p = smHallPt(door, { x:0, y:0, s:1 }, .56);   // (the camera is on the whole hall)
+            const p = smHallPt(door, SM_CHASE_END, .56);   // (the camera is where the chase left it, close on the gate)
             const on = () => smThroughPortal(cam, p, d.door, rm ? 0 : 1100, () => {
               if(!alive()) return; const nx = CARD.slides[state.idx + 1];
               window.__palThrough = nx && nx.layout === "palace" ? nx.id : null; completeSlide(!revealedAny); });
