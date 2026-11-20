@@ -3421,3 +3421,9 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
    light, so the light fades off onto it); it takes the child's taps and swipes */
 .stage-inner > .sm-runner{position:absolute;left:0;top:0;width:1333px;height:750px;z-index:34;touch-action:none;cursor:pointer;
   transition:none;}
+
+/* [palace hall] (user 2026-11-20) the hall built from the palace runner pieces (app.js pcHall / pcPaint): a canvas that
+   fills the stage, faded in once its pictures are in */
+.sm-palace-bg .pc-hall{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .35s ease;}
+.sm-palace-bg .pc-hall.in{opacity:1;}
+.sm-palace-bg .pc-hall-cv{position:absolute;inset:0;width:100%;height:100%;display:block;}

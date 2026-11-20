@@ -4034,14 +4034,14 @@ function smOnce(fn){ let done = false; return function(){ if(done) return; done 
 
 /* ---------- palace backdrop (the "रहस्यमयी महल" storyboard) ---------- */
 function smPalaceBG(){
-  /* [art] the palace hall - the runner pack's corridor (assets/Runner/pr_far_arch.webp, user 2026-11-20: one palace, new
-     art everywhere); a soft light breathes at the far arch, sparkles
+  /* [art] the palace hall - built from the palace runner pieces (pcHall, painted once on a canvas by pcPaint), the same hall
+     the runner runs through; a soft light breathes at the far arch, sparkles
      twinkle and a few golden motes drift up. Missing file: the older CSS-built corridor below the picture shows instead. */
   let stars = "", motes = "";
   for(let i = 0; i < 18; i++) stars += `<i class="sm-star" style="left:${(i * 53) % 100}%;top:${8 + (i * 29) % 70}%;animation-delay:${(i % 6) * .45}s"></i>`;
   for(let i = 0; i < 12; i++) motes += `<i class="sm-mote" style="left:${8 + (i * 71) % 86}%;animation-delay:${(i * 1.3) % 9}s;animation-duration:${9 + (i % 4) * 2}s"></i>`;
   return `<div class="sm-arch a1"></div><div class="sm-arch a2"></div><div class="sm-arch a3"></div><div class="sm-arch a4"></div>` +
-         `<img class="sm-pal-bg" src="${PR_DIR}pr_far_arch.webp" alt="" onerror="this.remove()">` +
+         `<div class="pc-hall"></div>` +
          `<i class="sm-pal-light"></i>${stars}${motes}`;
 }
 function smDoorHTML(color){
@@ -4764,12 +4764,17 @@ function smCam(layer, to, ms, ease, hold, layerOnly){
 }
 /* [palace runner] (user 2026-11-20: "the runner concept, in my palace") between the gates Swiftie RUNS the corridor:
    a canvas over the page draws the palace runner art (assets/Runner, from palace_runner_asset_pack): the far arch, the
-   red carpet scrolling towards us in perspective, vases and statues passing at its sides, lotus coins on the carpet and
+   red carpet scrolling towards us in perspective (no vases or statues at its sides - user 2026-11-20), lotus coins on the carpet and
    now and then something in the way - a rolled carpet (jump), a low beam (slide), a chest or cushions (change lane).
    The child may play - tap / swipe left-right to change lane, up (or tap the middle) to jump, down to slide; keys work
    too - or do nothing: no question, no failing. Left alone she dodges by herself; caught out she bumps (gently, funny)
    and runs on. At the end the next gate comes out of the light, she runs up to it and stands at its foot - exactly
-   where the gate page shows her (SM_CHASE_END) - and the runner dissolves into that page. */
+   where the gate page shows her (SM_CHASE_END) - and the runner dissolves into that page.
+   [moving corridor] (user 2026-11-20 "the bg is not moving") the corridor itself rushes past: both side walls are the
+   pack's wall (pr_wall_l, one bay of it unwarped flat - pr_wall_flat: pillar, torch, banner, arched niche) drawn in
+   perspective column by column and scrolling with her, the marble floor slides under her with the carpet, golden motes stream out
+   of the far light, the hall's edges blur towards the arch with her speed (sharp again when she stands - so the runner
+   still dissolves into the pages either side of it), and the camera bobs a little with her steps. */
 // the gate page's framing = the runner's last frame: the gate (481 px tall) and Swiftie close, the hall behind them as it
 // is (only the camera LAYER - the gate and Swiftie - is framed this way; the hall picture stays whole, as in the runner)
 const SM_CHASE_END = { x:-1066.4, y:-508.4, s:2.6 };
@@ -4779,7 +4784,7 @@ const PR = {
   FLOOR:400, A:396,                          // the carpet shows from the arch's foot down; distance t = A / (y - VY), in tiles
   T_SW:1.1, HS:270, LANE:.58,                // Swiftie's distance, her height there, lane offset (share of the carpet half-width)
   T_DOOR:2.2, DOOR_H:962,                    // where the gate stops, its height at Swiftie's distance (481 px at T_DOOR)
-  SPEED:1.75, LEN:16, FAR:8.6                // tiles a second, length of a run, the farthest distance drawn
+  SPEED:1.75, LEN:15.6, FAR:8.6              // tiles a second, length of a run (12 bays of the hall: it ends on the pages' picture), the farthest distance drawn
 };
 const PR_DIR = "assets/Runner/";
 const PR_SPR = {
@@ -4790,22 +4795,113 @@ const PR_SPR = {
   coin:  { f:"coin_spin",   cw:128, ch:128, gut:8,  n:6 }, spark:{ f:"fx_sparkle", cw:192, ch:192, gut:12, n:6 },
   dust:  { f:"fx_dust",     cw:192, ch:120, gut:12, n:4 }
 };
-// what stands on the track, per run (p = where on the track, in tiles; lane -1/0/1; none = across the whole carpet)
+// what stands on the track, per run (p = where on the track, in tiles; lane -1/0/1; none = across the whole carpet).
+// Everything is passed before LEN - .85, so nothing is left on screen when she stands at the gate.
 const PR_PLANS = [
   [{ p:2.6, k:"coins", lane:0 }, { p:5.2, k:"carpet" }, { p:6.9, k:"coins", lane:-1 }, { p:9.4, k:"chest", lane:-1 },
-   { p:10.6, k:"coins", lane:1 }, { p:13.0, k:"cushions", lane:1 }, { p:14.0, k:"coins", lane:0 }],
+   { p:10.6, k:"coins", lane:1 }, { p:12.4, k:"cushions", lane:1 }, { p:13.2, k:"coins", lane:0 }],
   [{ p:2.6, k:"coins", lane:1 }, { p:5.0, k:"beam" }, { p:6.8, k:"coins", lane:0 }, { p:9.2, k:"cushions", lane:0 },
-   { p:10.4, k:"coins", lane:-1 }, { p:12.6, k:"carpet" }, { p:14.0, k:"coins", lane:0 }],
+   { p:10.4, k:"coins", lane:-1 }, { p:12.2, k:"carpet" }, { p:13.2, k:"coins", lane:0 }],
   [{ p:2.6, k:"coins", lane:-1 }, { p:4.8, k:"carpet" }, { p:6.6, k:"coins", lane:1 }, { p:8.6, k:"beam" },
-   { p:10.4, k:"chest", lane:1 }, { p:11.6, k:"coins", lane:0 }, { p:13.2, k:"cushions", lane:-1 }]
+   { p:10.4, k:"chest", lane:1 }, { p:11.4, k:"coins", lane:0 }, { p:12.8, k:"cushions", lane:-1 }]
 ];
 // sizes at Swiftie's distance (px wide; ar = height / width): they stand on the floor
 const PR_OBJ = { carpet:{ f:"ob_rolled_carpet", w:760, ar:260 / 600 }, beam:{ f:"ob_low_beam", w:720, ar:320 / 900 },
-  chest:{ f:"ob_chest", w:210, ar:272 / 336 }, cushions:{ f:"ob_cushions", w:236, ar:224 / 416 },
-  vase:{ f:"pr_vase", w:230, ar:380 / 300 }, statue:{ f:"pr_statue", w:250, ar:600 / 360 } };
+  chest:{ f:"ob_chest", w:210, ar:272 / 336 }, cushions:{ f:"ob_cushions", w:236, ar:224 / 416 } };
 const _prImg = {};
 function prImg(f){ if(!_prImg[f]){ const i = new Image(); i.decoding = "async"; i.src = /\//.test(f) ? f : PR_DIR + f + ".webp"; _prImg[f] = i; } return _prImg[f]; }
-function prPreload(){ ["pr_far_arch", "pr_carpet"].concat(Object.values(PR_SPR).map(x => x.f), Object.values(PR_OBJ).map(x => x.f)).forEach(prImg); }
+function prPreload(){ [].concat(Object.values(PR_SPR).map(x => x.f), Object.values(PR_OBJ).map(x => x.f)).forEach(prImg); }
+/* [palace hall] (user 2026-11-20: the new background assets, "Palace Runner Assets") the palace hall is built from flat,
+   tileable pieces laid out in one perspective (the runner's: vanishing point PR.VX/VY, floor distance t = PR.A / (y - VY),
+   camera 1/PR.K carpet half-widths above the floor): the far end (pr_far_end, set back to the end of the walls), the
+   ceiling, the marble floor and the carpet (row by row), both side walls (column by column, the right one the left one's
+   mirror; no standing pillars in front of them - user 2026-11-20), and the light of the far arch (fx_light_rays). pcHall(ctx, s) draws it with the track moved on by s: the runner every frame,
+   the palace pages once (s = 0, pcPaint). Every piece repeats every HB.REP, and a run is a whole number of repeats, so a
+   run ends on exactly the picture the next page shows. Far rows / columns use smaller copies of the textures (mips), so
+   nothing combs or shimmers in the distance. */
+const HB = {
+  WALL:2.35, HW:2.6, END:7, NEAR:.42,                  // the walls (carpet half-widths out, high), where they end, nearest drawn
+  REP:(2048 / 1536) * 2.6 / 2,                         // one wall tile (two bays) along the hall, in track units (1.7333)
+  FAR_G:.3476, FAR_SX:.894, FAR_VX:800, FAR_VY:373,    // the far end: scale, horizontal squeeze (its carpet = ours), its vanishing point
+  RAY:{ x:802, y:400, s:.62 }                          // the glow of the far arch on pr_far_end, and the rays' size
+};
+const HB_FILES = { far:"pr_far_end", wall:"pr_wall_tile", ceil:"pr_ceiling_tile", floor:"pr_floor_tile", carpet:"pr_carpet_tile",
+  rays:"fx_light_rays" };
+let _hbMips = null;
+function hbImgs(){ const o = {}; Object.entries(HB_FILES).forEach(([k, f]) => o[k] = prImg(f)); return o; }
+function hbReady(fn){ const im = hbImgs(); Promise.all(Object.values(im).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve())).then(fn, fn); }
+// mips: each texture also at 1/2, 1/4, 1/8, 1/16 size; the floor also eight across (its rows run past one tile)
+function hbMips(){
+  if(_hbMips) return _hbMips;
+  const im = hbImgs(), ok = i => i.complete && i.naturalWidth > 0;
+  if(![im.wall, im.ceil, im.floor, im.carpet].every(ok)) return null;
+  const chain = (src, n) => { const out = [src]; let cur = src;
+    for(let i = 1; i < n; i++){ const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round((cur.naturalWidth || cur.width) / 2)); c.height = Math.max(1, Math.round((cur.naturalHeight || cur.height) / 2));
+      const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(cur, 0, 0, c.width, c.height);
+      out.push(c); cur = c; }
+    return out; };
+  const across = (lv, k) => { const c = document.createElement("canvas"), w = lv.naturalWidth || lv.width, h = lv.naturalHeight || lv.height;
+    c.width = w * k; c.height = h; const x = c.getContext("2d"); for(let i = 0; i < k; i++) x.drawImage(lv, i * w, 0, w, h); return c; };
+  _hbMips = { wall:chain(im.wall, 5), ceil:chain(im.ceil, 5).map(l => across(l, 2)), floor:chain(im.floor, 5).map(l => across(l, 6)), carpet:chain(im.carpet, 5) };
+  return _hbMips;
+}
+const hbW = (c) => c.naturalWidth || c.width, hbH = (c) => c.naturalHeight || c.height;
+const hbLv = (texPerPx, n, kpx) => Math.max(0, Math.min(n - 1, Math.floor(Math.log2(Math.max(1e-6, texPerPx / kpx)))));
+const hbMod = (a, m) => ((a % m) + m) % m;
+// the hall at track position s
+function pcHall(ctx, s, clock, kpx){
+  const im = hbImgs(), M = hbMips(), KA = PR.K * PR.A, ok = i => i.complete && i.naturalWidth > 0;
+  ctx.fillStyle = "#2a1c58"; ctx.fillRect(0, 0, PR.W, PR.H);
+  // the far end, set back to the end of the walls (scaled about its own vanishing point onto ours)
+  if(ok(im.far)){ const g = HB.FAR_G * PR.W / 1600, gx = g * HB.FAR_SX;
+    ctx.drawImage(im.far, PR.VX - HB.FAR_VX * gx, PR.VY - HB.FAR_VY * g, 1600 * gx, 900 * g); }
+  if(!M) return;
+  const yEnd = PR.VY + PR.A / HB.END, cEnd = PR.VY - KA * (HB.HW - 1 / PR.K) / HB.END;
+  // the ceiling, row by row (a beam over every pair of pillars)
+  for(let y = 0; y < cEnd; y += 1){
+    const t = KA * (HB.HW - 1 / PR.K) / (PR.VY - y), half = KA * HB.WALL / t, v = hbMod((t + s) / (HB.REP / 2) + .5, 1);
+    const lv = hbLv(Math.max(1024 / (2 * half), 512 / (HB.REP / 2) * t * t / (KA * (HB.HW - 1 / PR.K))), M.ceil.length, kpx);
+    const L = M.ceil[lv], tw = hbW(L) / 2, th = hbH(L);
+    ctx.drawImage(L, 0, Math.min(th - 1, Math.floor(v * th)), tw, 1, PR.VX - half, y, half * 2, 1.5);
+  }
+  // the floor (marble, wall to wall) and the carpet over it, row by row
+  const FT = HB.REP;   // a floor tile: REP half-widths square (= REP / 2 track units deep)
+  for(let y = Math.floor(yEnd); y < PR.H; y += 1){
+    const d = y - PR.VY, t = PR.A / d, half = PR.K * d * HB.WALL, hpx = PR.K * d, dz = PR.A / (d * d);
+    { const tile = hpx * FT, lv = hbLv(Math.max(512 / tile, 512 * dz / (FT / 2)), M.floor.length, kpx), L = M.floor[lv];
+      const ts = hbH(L), v = hbMod((t + s) / (FT / 2), 1), u0 = hbMod(-HB.WALL / FT, 1) * ts, span = 2 * HB.WALL / FT * ts;
+      ctx.drawImage(L, u0, Math.min(ts - 1, Math.floor(v * ts)), Math.min(span, hbW(L) - u0), 1, PR.VX - half, y, half * 2, 1.5); }
+    { const lv = hbLv(Math.max(512 / (2 * hpx), 1024 * dz / HB.REP), M.carpet.length, kpx), L = M.carpet[lv];
+      const v = hbMod((t + s) / HB.REP, 1);
+      ctx.drawImage(L, 0, Math.min(hbH(L) - 1, Math.floor(v * hbH(L))), hbW(L), 1, PR.VX - hpx, y, hpx * 2, 1.5); }
+  }
+  // the light of the far arch, breathing, over the far floor
+  if(ok(im.rays)){ const g = HB.FAR_G * PR.W / 1600, cx = PR.VX + (HB.RAY.x - HB.FAR_VX) * g * HB.FAR_SX, cy = PR.VY + (HB.RAY.y - HB.FAR_VY) * g;
+    const rs = HB.RAY.s * PR.W / 1600, a = .55 + .25 * Math.sin(clock / 900);
+    ctx.globalAlpha = a; ctx.drawImage(im.rays, cx - 800 * rs, cy - 423 * rs, 1600 * rs, 900 * rs); ctx.globalAlpha = 1; }
+  // the side walls, column by column (one slice of the wall tile at the column's depth)
+  const L0 = M.wall, xFar = KA * HB.WALL / HB.END;
+  for(let dxs = PR.VX + 1; dxs > xFar; dxs -= 1){
+    const t = KA * HB.WALL / dxs; if(t < HB.NEAR) continue;
+    const base = PR.VY + PR.A / t, h = KA * HB.HW / t, u = hbMod((t + s) / HB.REP, 1);
+    const lv = hbLv(Math.max(1536 / h, 2048 * KA * HB.WALL / (dxs * dxs) / HB.REP), L0.length, kpx), L = L0[lv];
+    const sx = Math.min(hbW(L) - 1, Math.floor(u * hbW(L)));
+    ctx.globalAlpha = Math.max(0, Math.min(1, (HB.END - t) / .8));
+    ctx.drawImage(L, sx, 0, 1, hbH(L), PR.VX - dxs - .8, base - h, 1.7, h);
+    ctx.drawImage(L, sx, 0, 1, hbH(L), PR.VX + dxs - .9, base - h, 1.7, h);
+  }
+  ctx.globalAlpha = 1;
+}
+// a palace page's hall: a canvas painted once (s = 0) once its pictures are in
+function pcPaint(host){
+  if(!host) return;
+  const kpx = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
+  const cv = document.createElement("canvas"); cv.className = "pc-hall-cv"; cv.width = Math.round(PR.W * kpx); cv.height = Math.round(PR.H * kpx);
+  host.appendChild(cv);
+  hbReady(() => { const ctx = cv.getContext("2d"); ctx.setTransform(kpx, 0, 0, kpx, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    pcHall(ctx, 0, 0, kpx); host.classList.add("in"); });
+}
 function smRunner(o){
   const host = $("stage").querySelector(".stage-inner");
   const cv = smEl("canvas", "sm-runner"), idx0 = state.idx;
@@ -4815,18 +4911,18 @@ function smRunner(o){
   host.appendChild(cv);
   const ctx = cv.getContext("2d");
   const img = prImg, ok = i => i.complete && i.naturalWidth > 0;
-  const bg = img("pr_far_arch"), carpet = img("pr_carpet"), doorImg = img(smArt("door_" + o.door + "_closed")), swBack = img(smArt("sw_back"));
+  const doorImg = img(smArt("door_" + o.door + "_closed")), swBack = img(smArt("sw_back"));
   // the track: the plan, coins in rows of four, props along both sides, the gate at the end
   const items = [];
   (PR_PLANS[(o.plan || 0) % PR_PLANS.length] || []).forEach(it => {
     if(it.k === "coins") for(let i = 0; i < 4; i++) items.push({ k:"coin", p:it.p + i * .42, lane:it.lane });
     else items.push({ k:it.k, p:it.p, lane:it.lane == null ? null : it.lane });
   });
-  for(let p = 1.4, i = 0; p < PR.LEN + .4; p += 1.55, i++) [-1, 1].forEach(side => items.push({ k:(i + (side > 0 ? 1 : 0)) % 2 ? "statue" : "vase", p, side }));
   const P_DOOR = PR.LEN + PR.T_DOOR - PR.T_SW;
   let s = 0, v = 0, clock = 0, last = performance.now(), phase = "run", phaseT = 0, coins = 0, shake = 0, slow = 0;
   let lane = 0, laneX = 0, act = null, actT = 0, idle = 0, me = PR.T_SW, done = false, fade = o.fadeIn ? 0 : 1, arriveT = -1;
   const fx = [];
+  const motes = Array.from({ length:34 }, (_, i) => ({ a:i * 2.399, r:20 + (i * 37) % 300 }));
   const busy = () => act === "jump" || act === "slide" || act === "bump";
   const setAct = (k) => { act = k; actT = 0; };
   const go = (d) => { if(phase !== "run") return; const n = Math.max(-1, Math.min(1, lane + d)); if(n === lane) return; lane = n; if(!busy()) setAct(d < 0 ? "lean_l" : "lean_r"); };
@@ -4855,7 +4951,6 @@ function smRunner(o){
   const inLane = (it) => it.lane == null || it.lane === lane;
   const hit = (it) => {
     if(it.k === "coin"){ if(it.lane === lane){ it.got = true; coins++; sfxPop(4 + coins); fx.push({ k:"spark", t:0, x:0, y:0 }); } return; }
-    if(it.k === "vase" || it.k === "statue") return;
     const clear = it.k === "beam" ? sliding() : (it.k === "carpet" ? airborne() : (!inLane(it) || airborne()));
     if(!clear){ setAct("bump"); shake = 260; slow = 900; _tone([190, 140], "triangle", .16, .07); }
   };
@@ -4863,7 +4958,7 @@ function smRunner(o){
   const autoDodge = () => {
     if(idle < 2600 || phase !== "run" || busy()) return;
     items.forEach(it => {
-      if(it.done || it.auto || it.k === "coin" || it.k === "vase" || it.k === "statue") return;
+      if(it.done || it.auto || it.k === "coin") return;
       const ahead = it.p - s; if(ahead < .2 || ahead > .62) return;
       it.auto = true;
       if(it.k === "beam") slide(); else if(it.k === "carpet") jump();
@@ -4886,17 +4981,11 @@ function smRunner(o){
   const draw = () => {
     ctx.setTransform(kpx, 0, 0, kpx, 0, 0);
     const sh = shake > 0 ? Math.sin(clock / 22) * 5 * (shake / 260) : 0;
-    ctx.translate(sh, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    if(ok(bg)) ctx.drawImage(bg, -6, 0, PR.W + 12, PR.H); else { ctx.fillStyle = "#3b2a6b"; ctx.fillRect(0, 0, PR.W, PR.H); }
-    // the carpet, scrolling towards us: one perspective row at a time from the carpet tile
-    if(ok(carpet)) for(let y = PR.FLOOR; y < PR.H; y += 1){
-      const d = y - PR.VY, t = PR.A / d, vv = (((t + s) % 1) + 1) % 1, hw = PR.K * d;
-      ctx.drawImage(carpet, 0, Math.min(511, vv * 512), 512, 1, PR.VX - hw, y, hw * 2, 1.4);
-    }
-    // the light of the far arch lies over the far end of the carpet
-    const g = ctx.createLinearGradient(0, PR.FLOOR - 4, 0, PR.FLOOR + 120);
-    g.addColorStop(0, "rgba(255,214,140,.85)"); g.addColorStop(1, "rgba(255,214,140,0)");
-    ctx.fillStyle = g; ctx.fillRect(PR.VX - 260, PR.FLOOR - 4, 520, 124);
+    const sp = Math.max(0, Math.min(1, v / PR.SPEED));                       // how fast she is going (0 standing .. 1)
+    const bob = phase === "run" ? Math.abs(Math.sin(clock / 85 * Math.PI / 2)) * 3 * sp : 0;   // the camera rides her steps
+    ctx.translate(sh, bob); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    // the hall - the pages' own hall, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture);
+    pcHall(ctx, s, clock, kpx);
     // everything on the track, far to near, with Swiftie in her place
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
@@ -4913,11 +5002,16 @@ function smRunner(o){
         if(it.k === "coin"){ const sz = 74 * f, x = PR.VX + it.lane * PR.LANE * hw;
           cell(PR_SPR.coin, Math.floor(clock / 90) % 6, x - sz / 2, y - sz - 16 * f + Math.sin(clock / 260 + it.p * 3) * 5 * f, sz, sz); }
         else { const ob = PR_OBJ[it.k], w = ob.w * f, h = w * ob.ar, im = img(ob.f);
-          const x = it.side ? PR.VX + it.side * (hw + w / 2 + 8 * f) : (it.lane == null ? PR.VX : PR.VX + it.lane * PR.LANE * hw);
+          const x = it.lane == null ? PR.VX : PR.VX + it.lane * PR.LANE * hw;
           if(ok(im)) ctx.drawImage(im, x - w / 2, y - h, w, h); }
       }
       ctx.globalAlpha = 1;
     });
+    // golden motes stream out of the far light, faster the faster she runs
+    { const sp = Math.max(0, Math.min(1, v / PR.SPEED)); if(sp > .05){ ctx.fillStyle = "rgba(255,226,150,1)";
+      motes.forEach(m => { const x = PR.VX + Math.cos(m.a) * m.r, y = PR.VY + 10 + Math.sin(m.a) * m.r * .62, sz = 1 + m.r / 120;
+        ctx.globalAlpha = sp * Math.min(1, m.r / 120) * .75; ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill(); });
+      ctx.globalAlpha = 1; } }
     // sparkles (a coin taken) and dust (a landing), at her feet
     fx.forEach(e => { const spec = PR_SPR[e.k], i = Math.floor(e.t / (e.k === "spark" ? 70 : 80)); if(i >= spec.n) return;
       const y0 = yAt(me), x = PR.VX + laneX * PR.LANE * hwAt(y0), sz = e.k === "spark" ? 170 : 150, h = sz * spec.ch / spec.cw;
@@ -4926,16 +5020,17 @@ function smRunner(o){
     if(coins){ cell(PR_SPR.coin, 0, PR.W - 168, 26, 56, 56);
       ctx.font = "800 40px 'Baloo 2', sans-serif"; ctx.lineWidth = 7; ctx.strokeStyle = "#3b2a6b"; ctx.fillStyle = "#fff4dc";
       ctx.strokeText(String(coins), PR.W - 102, 68); ctx.fillText(String(coins), PR.W - 102, 68); }
-    // how to play, for the first seconds: soft arrows round her (left, right, up)
-    if(phase === "run" && s < 2.4 && fade >= 1){
-      const al = Math.min(1, (2.4 - s) / .6) * (.55 + .45 * Math.sin(clock / 180));
+    // how to play, for the first seconds: big golden arrows round her (left, right, up), each bouncing the way it points
+    if(phase === "run" && s < 2.6 && fade >= 1){
+      const al = Math.min(1, (2.6 - s) / .6), bounce = Math.abs(Math.sin(clock / 210)) * 14;
       const y0 = yAt(PR.T_SW) - PR.HS * .5, x0 = PR.VX + laneX * PR.LANE * hwAt(yAt(PR.T_SW));
-      ctx.globalAlpha = Math.max(0, al); ctx.fillStyle = "#fff4dc"; ctx.strokeStyle = "rgba(59,42,107,.85)"; ctx.lineWidth = 4;
+      ctx.globalAlpha = Math.max(0, al); ctx.lineJoin = "round";
       [[-1, 0], [1, 0], [0, -1]].forEach(([dx, dy]) => {
-        const cx = x0 + dx * 190, cy = y0 + dy * 200, tip = 26, back = 14, half = 22;
-        ctx.beginPath(); ctx.moveTo(cx + dx * tip, cy + dy * tip);
-        ctx.lineTo(cx - dx * back - dy * half, cy - dy * back - dx * half); ctx.lineTo(cx - dx * back + dy * half, cy - dy * back + dx * half);
-        ctx.closePath(); ctx.fill(); ctx.stroke(); });
+        const cx = x0 + dx * (175 + bounce), cy = y0 + dy * (190 + bounce), tip = 34, back = 18, half = 30;
+        const path = () => { ctx.beginPath(); ctx.moveTo(cx + dx * tip, cy + dy * tip);
+          ctx.lineTo(cx - dx * back - dy * half, cy - dy * back - dx * half); ctx.lineTo(cx - dx * back + dy * half, cy - dy * back + dx * half); ctx.closePath(); };
+        ctx.shadowColor = "rgba(255,200,60,.9)"; ctx.shadowBlur = 18; path(); ctx.fillStyle = "#FFC21A"; ctx.fill(); ctx.shadowBlur = 0;
+        ctx.lineWidth = 6; ctx.strokeStyle = "#ffffff"; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#B86A00"; ctx.stroke(); });
       ctx.globalAlpha = 1;
     }
   };
@@ -4952,6 +5047,7 @@ function smRunner(o){
     shake = Math.max(0, shake - dt); slow = Math.max(0, slow - dt);
     laneX += (lane - laneX) * (1 - Math.exp(-dt / 90));
     fx.forEach(e => { e.t += dt; });
+    { const sp = Math.max(0, Math.min(1, v / PR.SPEED)); motes.forEach(m => { m.r *= 1 + dt * .0016 * (.3 + sp); if(m.r > 900){ m.r = 18 + Math.random() * 40; m.a += 1.7; } }); }
     if(phase === "run"){
       const left = PR.LEN - s, top = PR.SPEED * (slow ? .45 + .55 * (1 - slow / 900) : 1);
       const target = left < 1.6 ? Math.max(.35, top * Math.sqrt(Math.max(0, left) / 1.6)) : top;
@@ -4977,7 +5073,7 @@ function smRunner(o){
     requestAnimationFrame(step);
   };
   prPreload();
-  const ready = [bg, carpet, img(PR_SPR.run.f)].map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
+  const ready = [img(PR_SPR.run.f)].concat(Object.values(hbImgs())).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
   draw(); Promise.all(ready).then(() => { last = performance.now(); requestAnimationFrame(step); });
   return { cancel:cleanup, get coins(){ return coins; } };
 }
@@ -5512,7 +5608,7 @@ function mountSlideNow(idx){
   $("stage").classList.toggle("sm-noheader", slide.header === false);
   document.body.classList.toggle("sm-palace-page", isPalace);
   let _bg = $("smPalaceBg");
-  if(isPalace && !_bg){ _bg = document.createElement("div"); _bg.id = "smPalaceBg"; _bg.className = "sm-palace-bg"; _bg.innerHTML = smPalaceBG(); $("stage").insertBefore(_bg, $("stage").firstChild); }
+  if(isPalace && !_bg){ _bg = document.createElement("div"); _bg.id = "smPalaceBg"; _bg.className = "sm-palace-bg"; _bg.innerHTML = smPalaceBG(); $("stage").insertBefore(_bg, $("stage").firstChild); pcPaint(_bg.querySelector(".pc-hall")); }
   else if(!isPalace && _bg) _bg.remove();
   let mountHost = $("slideHost");
   if(isTut){
