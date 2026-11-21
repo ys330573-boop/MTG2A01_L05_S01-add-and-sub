@@ -260,7 +260,7 @@ const speakerBusy = ()=> document.body.classList.contains("spk-busy");
 /* play(src, onEnd): real MP3 if path exists; silent 1.5s beat if missing/blocked. */
 /* [VO version] the voice-overs are re-recorded under the same file names and assets/ is cached for a week (vercel.json),
    so every VO url carries the batch version - a browser that still holds an old clip fetches the new one */
-const VO_VER = "20261119";
+const VO_VER = "20261121";
 function voUrl(src){ return src && /assets\/Audio\/vo_/.test(src) ? src + (src.indexOf("?") < 0 ? "?v=" : "&v=") + VO_VER : src; }
 /* [speaker = last VO] (user 2026-11-19) the speaker always replays the voice-over heard last on this page (the hint, the
    idle line, the feedback - whatever it was), not the page's opening line. Every VO goes through play() or smPlay(), which
@@ -4835,6 +4835,7 @@ const LK = {
   TW:[ [-1.9, 1.1], [2.0, 2.3], [-3.9, 3.4], [4.1, .4], [-5.6, 4.5], [5.2, 2.9], [-2.4, 3.9], [2.6, 4.7], [-4.4, .2], [3.7, 1.6] ]
 };
 const LK_CAM0 = { dy:0, h:1, X:0, roll:0 };
+const LK_KPX_MAX = 1.25; let _lkKpxCap = 0, _lkNoGL = false;
 // where the camera starts the palace intro: looking up at the sky, high, off to the left, rolled a little
 const LK_INTRO = { dy:820, h:2.3, X:-1.05, roll:-3.2 };
 const LK_FILES = { sky:"lk_sky", sun:"lk_sun", hills:"lk_hills", palace:"lk_palace", chhatri:"lk_chhatri", lotus:"lk_lotus",
@@ -4905,16 +4906,16 @@ function lkGround(ctx, s, clock, kpx, cam, o){
   cam = cam || LK_CAM0; o = o || {};
   const im = lkImgs(), M = lkMips(), R = lkRefl(), P = lkProj(cam), KA = P.KA, hz = P.hz;
   const W0 = -400, W1 = PR.W + 400, Y1 = PR.H + 160;
+  const floor = o.floor !== false && M && hz < Y1;
   // the hills and the palace, standing on the horizon
-  if(lkOk(im.hills)){ const w = LK.HILL_W, h = w * im.hills.naturalHeight / im.hills.naturalWidth;
+  if(o.far !== false && lkOk(im.hills)){ const w = LK.HILL_W, h = w * im.hills.naturalHeight / im.hills.naturalWidth;
     ctx.drawImage(im.hills, P.cx - w / 2, hz - h * LK_BASE.hills, w, h); }
-  if(lkOk(im.palace)){ const w = LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
+  if(o.far !== false && lkOk(im.palace)){ const w = LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
     ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4, w, h); }
-  if(!M || hz >= Y1) return;
   // the lake, row by row (the water tile in perspective, scrolling with her)
-  { const pats = M.pats.get(ctx) || M.water.map(L => ctx.createPattern(L, "repeat")); M.pats.set(ctx, pats);
+  if(floor){ const pats = M.pats.get(ctx) || M.water.map(L => ctx.createPattern(L, "repeat")); M.pats.set(ctx, pats);
     for(let y = Math.max(Math.floor(hz), -200), st = 1; y < Y1; y += st){   // (rows of 2 px once a texel is about a pixel: half the work)
-      const d = y + .5 - hz; st = d > 70 ? 2 : 1; if(d <= .3) continue;
+      const d = y + .5 - hz; st = d > 220 ? 3 : d > 70 ? 2 : 1; if(d <= .3) continue;
       const t = PR.A * cam.h / d, ppu = KA / t, dz = t * t / (PR.A * cam.h);
       const lv = hbLv(Math.max(1024 / LK.WT / ppu, 1024 / LK.WT * dz), M.water.length, kpx), L = M.water[lv], n = hbW(L);
       const sx = LK.WT / n * ppu, vt = hbMod((t + s) / LK.WT, 1) * n, pat = pats[lv];
@@ -4922,16 +4923,16 @@ function lkGround(ctx, s, clock, kpx, cam, o){
       ctx.fillStyle = pat; ctx.fillRect(W0, y, W1 - W0, st + .4);
     } }
   // the palace and the hills, mirrored in the water
-  if(R){ { const w = LK.HILL_W, h = w * hbH(R.hills) / hbW(R.hills); ctx.drawImage(R.hills, P.cx - w / 2, hz - h * (1 - LK_BASE.hills), w, h); }
+  if(floor && R){ { const w = LK.HILL_W, h = w * hbH(R.hills) / hbW(R.hills); ctx.drawImage(R.hills, P.cx - w / 2, hz - h * (1 - LK_BASE.hills), w, h); }
     { const w = LK.PAL_W, h = w * hbH(R.palace) / hbW(R.palace); ctx.drawImage(R.palace, P.cx - w / 2, hz + 4 - h * (1 - LK_BASE.palace), w, h); } }
   // twinkles on the water
   if(o.twinkle !== false) lkTwinkle(ctx, s, clock, cam);
   // the haze where the water meets the sky
-  { const g = ctx.createLinearGradient(0, hz - 46, 0, hz + 70);
+  if(o.haze !== false && hz < Y1){ const g = ctx.createLinearGradient(0, hz - 46, 0, hz + 70);
     g.addColorStop(0, `rgba(${LK.HAZE},0)`); g.addColorStop(.42, `rgba(${LK.HAZE},.55)`); g.addColorStop(1, `rgba(${LK.HAZE},0)`);
     ctx.fillStyle = g; ctx.fillRect(W0, hz - 46, W1 - W0, 116); }
   // the causeway, row by row
-  for(let y = Math.floor(hz) + 1; y < Y1; y++){
+  if(floor) for(let y = Math.floor(hz) + 1; y < Y1; y++){
     const d = y + .5 - hz; if(d <= .3) continue;
     const t = PR.A * cam.h / d; if(t < LK.NEAR * .5) break;
     const xl = P.x(-LK.PW, t), xr = P.x(LK.PW, t), dz = t * t / (PR.A * cam.h);
@@ -4940,22 +4941,23 @@ function lkGround(ctx, s, clock, kpx, cam, o){
     ctx.drawImage(L, 0, Math.min(th - 1, Math.floor(v * th)), hbW(L), 1, xl, y, xr - xl, 1.4);
   }
   // its two low parapets (their inner faces), column by column
-  [-1, 1].forEach(sg => {
+  if(floor) [-1, 1].forEach(sg => {
     const L0 = M.parapet, num = KA * (sg * LK.PW - cam.X);
     if(num * sg <= 0) return;                       // (the camera is outside this parapet: its inner face is turned away)
-    for(let i = 0; i < 1400; i++){
-      const x = sg < 0 ? Math.floor(P.cx) - 1 - i : Math.ceil(P.cx) + i, dx = x + .5 - P.cx;
+    for(let i = 0; i < 1400; i += 2){                // (2 px columns: the arches are wide, nobody sees the difference)
+      const x = sg < 0 ? Math.floor(P.cx) - 2 - i : Math.ceil(P.cx) + i, dx = x + 1 - P.cx;
       if(x < W0 || x > W1) break;
       const t = num / dx; if(t <= 0) continue; if(t > LK.FAR) continue; if(t < LK.NEAR) break;
       const base = P.y(t), top = P.y(t, LK.PAR_H), hh = base - top;
       const lv = hbLv(Math.max(240 / hh, 720 / LK.PAR_T * t / Math.abs(dx)), L0.length, kpx), L = L0[lv];
       const u = hbMod((t + s) / LK.PAR_T, 1), sx = Math.min(hbW(L) - 1, Math.floor(u * hbW(L)));
       ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 4));
-      ctx.drawImage(L, sx, 0, 1, hbH(L), x - .35, top, 1.7, hh);
+      ctx.drawImage(L, sx, 0, 1, hbH(L), x - .3, top, 2.6, hh);
     }
     ctx.globalAlpha = 1;
   });
   // the pavilions and the lotus clusters on the water, far to near, the pavilions with their reflections
+  if(o.props === false) return;
   const list = [], span = PR.LEN;
   // (only the nearer ones, fading in out of the haze: far away they only cluttered the palace's steps)
   [-1, 1].forEach((sg, si) => { for(let k = 0; k < span * 2 / LK.CH.sp; k++){ const t = hbMod(LK.CH.ph[si] + k * LK.CH.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR) list.push({ k:"ch", u:sg * LK.CH.u, t }); } });
@@ -4989,16 +4991,18 @@ function lkTwinkle(ctx, s, clock, cam){
 // a palace page's lake: the sky (alive: clouds and birds drift), the world (painted once), the twinkles (alive)
 function pcPaint(host){
   if(!host) return;
-  const kpx = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
-  const mk = (cls) => { const cv = document.createElement("canvas"); cv.className = "pc-hall-cv " + cls; cv.width = Math.round(PR.W * kpx); cv.height = Math.round(PR.H * kpx);
-    host.appendChild(cv); const ctx = cv.getContext("2d"); ctx.setTransform(kpx, 0, 0, kpx, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; return { cv, ctx }; };
-  const sky = mk("lk-sky"), ground = mk("lk-ground"), tw = mk("lk-tw");
+  const kpx = Math.min(1.5, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
+  const mk = (cls, k) => { const cv = document.createElement("canvas"); cv.className = "pc-hall-cv " + cls; cv.width = Math.round(PR.W * k); cv.height = Math.round(PR.H * k);
+    host.appendChild(cv); const ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; return { cv, ctx }; };
+  const sky = mk("lk-sky", Math.min(1, kpx)), ground = mk("lk-ground", kpx), tw = mk("lk-tw", Math.min(1, kpx));
+  const bg = host.closest(".sm-palace-bg");
   lkReady(() => {
     ground.ctx.clearRect(0, 0, PR.W, PR.H); lkGround(ground.ctx, 0, 0, kpx, LK_CAM0, { twinkle:false }); host.classList.add("in");
     let last = 0;
     const loop = (now) => {
       if(!host.isConnected) return;
-      if(now - last > 40){ last = now; const c = lkNow();   // (25 a second is plenty for drifting clouds)
+      const rest = document.hidden || (bg && bg.classList.contains("sm-focus")) || document.querySelector(".stage-inner > .sm-runner");
+      if(!rest && now - last > 40){ last = now; const c = lkNow();   // (25 a second is plenty for drifting clouds)
         sky.ctx.clearRect(0, 0, PR.W, PR.H); lkSky(sky.ctx, c, LK_CAM0);
         tw.ctx.clearRect(0, 0, PR.W, PR.H); lkTwinkle(tw.ctx, 0, c, LK_CAM0); }
       requestAnimationFrame(loop);
@@ -5006,14 +5010,113 @@ function pcPaint(host){
     requestAnimationFrame(loop);
   });
 }
+/* [smooth: WebGL lake] (user 2026-11-21 "the game lags") in the runner the lake floor - the water, the palace's and the
+   hills' reflections, the causeway and its two parapets - is drawn by the GPU: each is one quad in true perspective
+   (the same camera as lkProj, so it lines up with everything drawn on the canvases above and below it), its texture
+   scrolled with her and mip-mapped (no shimmer far away). That is six draws a frame instead of ~2000 thin slices.
+   Without WebGL (or if the GPU drops it) the runner draws the floor on its canvas as before (lkGround). */
+function lkGL(canvas){
+  let gl = null;
+  try{ gl = canvas.getContext("webgl", { alpha:true, premultipliedAlpha:true, antialias:false, depth:false, stencil:false, preserveDrawingBuffer:false, powerPreference:"high-performance" }); }catch(e){}
+  if(!gl) return null;
+  const R = { gl, ok:true, tex:{} };
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); R.ok = false; });
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+  const vs = sh(gl.VERTEX_SHADER, "attribute vec4 aP; attribute vec2 aT; varying vec2 vT; void main(){ gl_Position = aP; vT = aT; }");
+  const fs = sh(gl.FRAGMENT_SHADER, "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D uS; uniform float uA; varying vec2 vT; void main(){ gl_FragColor = texture2D(uS, vT) * uA; }");
+  if(!vs || !fs) return null;
+  const pg = gl.createProgram(); gl.attachShader(pg, vs); gl.attachShader(pg, fs); gl.linkProgram(pg);
+  if(!gl.getProgramParameter(pg, gl.LINK_STATUS)) return null;
+  gl.useProgram(pg);
+  R.aP = gl.getAttribLocation(pg, "aP"); R.aT = gl.getAttribLocation(pg, "aT"); R.uS = gl.getUniformLocation(pg, "uS"); R.uA = gl.getUniformLocation(pg, "uA");
+  R.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, R.buf);
+  gl.enableVertexAttribArray(R.aP); gl.enableVertexAttribArray(R.aT);
+  gl.vertexAttribPointer(R.aP, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(R.aT, 2, gl.FLOAT, false, 24, 16);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
+  gl.uniform1i(R.uS, 0);
+  const aniso = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+  R.data = new Float32Array(10 * 4 * 6); R.far = true;
+  // a texture from a picture: repeat + mipmaps (power-of-two pictures), or clamped and smooth
+  R.texOf = (key, src, repeat, mip) => {
+    if(R.tex[key]) return R.tex[key];
+    if(!src || !(src.naturalWidth || src.width)) return null;
+    let pic = src;
+    if(repeat || mip){ const w = hbW(src), h = hbH(src), p2 = n => Math.pow(2, Math.round(Math.log2(n)));
+      if(p2(w) !== w || p2(h) !== h){ const c = document.createElement("canvas"); c.width = Math.min(2048, p2(w)); c.height = Math.min(2048, p2(h));
+        const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, c.width, c.height); pic = c; } }
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    try{ gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); }catch(e){ return null; }
+    if(repeat){ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      if(aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+    else { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if(mip){ gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+      else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    R.tex[key] = t; return t;
+  };
+  return R;
+}
+// draw the floor for track position s, camera cam, screen transform m (a DOMMatrix in stage px: shake, bob, roll)
+function lkGLDraw(R, s, cam, m){
+  const gl = R.gl, cv = gl.canvas;
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const im = lkImgs(), RF = lkRefl(); if(![im.water, im.path, im.parapet].every(lkOk)) return;
+  const P = lkProj(cam), KA = P.KA, Hc = cam.h / PR.K;
+  const tw = R.texOf("water", im.water, true), tp = R.texOf("path", im.path, true), tq = R.texOf("parapet", im.parapet, true);
+  const d = R.data; let n = 0;
+  const put = (sx, sy, w, u, v) => {   // a point in stage px (already divided by w) -> clip space, times w
+    const x = m.a * sx + m.c * sy + m.e, y = m.b * sx + m.d * sy + m.f;
+    d[n++] = (2 * x / PR.W - 1) * w; d[n++] = (1 - 2 * y / PR.H) * w; d[n++] = 0; d[n++] = w; d[n++] = u; d[n++] = v; };
+  const wp = (u, yw, t, tu, tv) => put(P.cx + KA * (u - cam.X) / t, P.hz + KA * (Hc - yw) / t, t, tu, tv);   // a world point
+  const quads = [];
+  const T0 = .22, T1 = 160;
+  const rect = (key, c, w, top) => { const t = R.texOf(key, c, false, true); if(!t) return; const h = w * hbH(c) / hbW(c), x0 = P.cx - w / 2, y0 = top(h), k = n / 6;
+    put(x0, y0, 1, 0, 0); put(x0 + w, y0, 1, 1, 0); put(x0, y0 + h, 1, 0, 1); put(x0 + w, y0 + h, 1, 1, 1); quads.push([t, k, 1]); };
+  // the hills and the palace on the horizon (when the runner's sky canvas leaves them to the GPU)
+  if(R.far){ if(lkOk(im.hills)) rect("hills", im.hills, LK.HILL_W, (h) => P.hz - h * LK_BASE.hills);
+    if(lkOk(im.palace)) rect("palace", im.palace, LK.PAL_W, (h) => P.hz - h * LK_BASE.palace + 4); }
+  // the water: far wider than the screen, from under her feet to the horizon
+  { const o = Math.floor(s / LK.WT), U = 420, v = (t) => (t + s) / LK.WT - o, k = n / 6;
+    wp(-U, 0, T0, -U / LK.WT, v(T0)); wp(U, 0, T0, U / LK.WT, v(T0)); wp(-U, 0, T1, -U / LK.WT, v(T1)); wp(U, 0, T1, U / LK.WT, v(T1));
+    quads.push([tw, k, 1]); }
+  // the reflections of the hills and the palace (screen rectangles under the horizon)
+  if(RF){
+    rect("rHills", RF.hills, LK.HILL_W, (h) => P.hz - h * (1 - LK_BASE.hills));
+    rect("rPalace", RF.palace, LK.PAL_W, (h) => P.hz + 4 - h * (1 - LK_BASE.palace)); }
+  // the causeway
+  { const o = Math.floor(s / LK.PT), v = (t) => (t + s) / LK.PT - o, k = n / 6;
+    wp(-LK.PW, .001, T0, 0, v(T0)); wp(LK.PW, .001, T0, 1, v(T0)); wp(-LK.PW, .001, T1, 0, v(T1)); wp(LK.PW, .001, T1, 1, v(T1));
+    quads.push([tp, k, 1]); }
+  // its parapets' inner faces (not the one the camera is outside of)
+  [-1, 1].forEach(sg => {
+    if((sg * LK.PW - cam.X) * sg <= 0) return;
+    const o = Math.floor(s / LK.PAR_T), u = (t) => (t + s) / LK.PAR_T - o, k = n / 6, x = sg * LK.PW, t1 = 70;
+    wp(x, LK.PAR_H, T0, u(T0), 0); wp(x, LK.PAR_H, t1, u(t1), 0); wp(x, 0, T0, u(T0), 1); wp(x, 0, t1, u(t1), 1);
+    quads.push([tq, k, 1]);
+  });
+  gl.bindBuffer(gl.ARRAY_BUFFER, R.buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n), gl.DYNAMIC_DRAW);
+  gl.activeTexture(gl.TEXTURE0);
+  quads.forEach(([t, k, a]) => { if(!t) return; gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(R.uA, a); gl.drawArrays(gl.TRIANGLE_STRIP, k, 4); });
+}
 function smRunner(o){
   const host = $("stage").querySelector(".stage-inner");
-  const cv = smEl("canvas", "sm-runner"), idx0 = state.idx;
-  const kpx = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
-  cv.width = Math.round(PR.W * kpx); cv.height = Math.round(PR.H * kpx);
+  const cv = smEl("div", "sm-runner"), idx0 = state.idx;
+  const cvSky = smEl("canvas", "sm-run-sky"), cvGL = smEl("canvas", "sm-run-gl"), cvTop = smEl("canvas", "sm-run-top");
+  cv.appendChild(cvSky); cv.appendChild(cvGL); cv.appendChild(cvTop);
+  /* [smooth] (user 2026-11-21 "lag") the runner draws at most 1.25 canvas pixels per stage pixel (the art is soft, the
+     difference does not show), and if the device still can't keep 50+ frames a second it steps down to 1 and .75 */
+  let kpx = Math.min(LK_KPX_MAX, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
+  if(_lkKpxCap) kpx = Math.min(kpx, _lkKpxCap);
+  let kSky = kpx;
+  const sizeAll = () => { kSky = glr ? kpx * .5 : kpx; [cvSky, cvGL, cvTop].forEach(c => { const k = c === cvSky ? kSky : kpx; c.width = Math.round(PR.W * k); c.height = Math.round(PR.H * k); }); };
+  let slowMs = 0, slowN = 0;
   if(o.fadeIn) cv.style.opacity = "0";
   host.appendChild(cv);
-  const ctx = cv.getContext("2d");
+  const ctx = cvTop.getContext("2d"), sky = cvSky.getContext("2d");
+  let glr = _lkNoGL ? null : lkGL(cvGL); if(!glr){ _lkNoGL = true; cvGL.remove(); }
+  sizeAll();
   const img = prImg, ok = i => i.complete && i.naturalWidth > 0;
   const doorImg = img(smArt("door_" + o.door + "_closed")), swBack = img(smArt("sw_back"));
   // the track: the plan, coins in rows of four, props along both sides, the gate at the end
@@ -5117,15 +5220,22 @@ function smRunner(o){
     cell(spec, i, x - ws / 2, y0 - hs * .9375 - rise, ws, hs);
   };
   const draw = () => {
-    ctx.setTransform(kpx, 0, 0, kpx, 0, 0);
     const sh = shake > 0 ? Math.sin(clock / 22) * 5 * (shake / 260) : 0;
     const sp = Math.max(0, Math.min(1, v / PR.SPEED));                       // how fast she is going (0 standing .. 1)
     const bob = phase === "run" ? Math.abs(Math.sin(clock / 85 * Math.PI / 2)) * 3 * sp : 0;   // the camera rides her steps
-    ctx.translate(sh, bob); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    if(cam.roll){ const ry = 420; ctx.translate(PR.VX, ry); ctx.rotate(cam.roll * Math.PI / 180); ctx.translate(-PR.VX, -ry); }
-    // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture)
+    let m = new DOMMatrix().translate(sh, bob);
+    if(cam.roll){ const ry = 420; m = m.translate(PR.VX, ry).rotate(cam.roll).translate(-PR.VX, -ry); }
+    const prep = (c) => { const k = c === sky ? kSky : kpx; c.setTransform(k, 0, 0, k, 0, 0); c.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; };
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvTop.width, cvTop.height);
+    prep(sky); prep(ctx);
+    // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture):
+    // the sky, hills and palace on the bottom canvas, the floor by the GPU, the haze, twinkles, pavilions and lotus on top
     P = lkProj(cam);
-    const lc = lkNow(); lkSky(ctx, lc, cam); lkGround(ctx, s, lc, kpx, cam);
+    const lc = lkNow(), gok = glr && glr.ok;
+    lkSky(sky, lc, cam); if(!gok) lkGround(sky, s, lc, kpx, cam, { props:false, haze:false, twinkle:false });
+    if(gok) lkGLDraw(glr, s, cam, m); else if(glr){ glr = null; _lkNoGL = true; cvGL.remove(); sizeAll(); }
+    lkGround(ctx, s, lc, kpx, cam, { far:false, floor:false });
     // everything on the track, far to near, with Swiftie in her place
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
@@ -5175,7 +5285,11 @@ function smRunner(o){
     if(done) return;
     if(!cv.isConnected){ cleanup(); return; }
     if(state.idx !== idx0 && arriveT < 0){ cleanup(); return; }   // the page was left some other way
-    const dt = Math.min(50, now - last); last = now; clock += dt; idle += dt;
+    const raw = now - last, dt = Math.min(50, raw); last = now; clock += dt; idle += dt;
+    if(raw > 0 && raw < 200 && !document.hidden){ slowMs += raw; slowN++;
+      if(slowN >= 24){ const avg = slowMs / slowN; slowMs = 0; slowN = 0;
+        if(avg > 21 && kpx > .76){ kpx = Math.max(.75, kpx >= 1.1 ? 1 : kpx * .75); _lkKpxCap = kpx;   // (remembered for the next runs)
+          sizeAll(); } } }
     if(fade < 1 && arriveT < 0){ fade = Math.min(1, fade + dt / (o.fadeIn || 1)); cv.style.opacity = String(fade); }
     if(act){ actT += dt;
       const len = { jump:600, slide:790, bump:440, lean_l:210, lean_r:210 }[act];
@@ -5243,7 +5357,7 @@ function smRunKf(dx, dy, s1, n, ox, oy){
    background). The turn keeps only the clean poses (the old sheet's blended in-betweens looked like a double image). */
 const SPR_TURN = { sheet:"assets/UI/sw_turn2.webp", cw:380, ch:380, gut:16 };   // 0 profile (faces left) … 5 back
 const SPR_RUN_LEGACY = { sheet:"assets/UI/sw_run2.webp", cw:300, ch:400, gut:16, cycle:[1, 2, 3, 4] }; // frame 0 = standing
-const SPR_RUN = { sheet:"assets/palace_runner_generated/ready/sw_run_back.webp", cw:360, ch:480, gut:16, cycle:[0, 1, 2, 3, 4, 5, 6, 7], ms:85, bob:4 };
+const SPR_RUN = { sheet:"assets/Runner/sw_run_back.webp", cw:270, ch:360, gut:12, cycle:[0, 1, 2, 3, 4, 5, 6, 7], ms:85, bob:4 };
 const _sprImg = {};
 function sprImg(s){ if(!_sprImg[s.sheet]){ const i = new Image(); i.decoding = "async"; i.src = s.sheet; _sprImg[s.sheet] = i; } return _sprImg[s.sheet]; }
 function sprReady(list, fn){ Promise.all(list.map(s => { const i = sprImg(s); return i.decode ? i.decode().catch(() => {}) : Promise.resolve(); })).then(fn, fn); }
@@ -5311,7 +5425,7 @@ SlideModules.PALACE_SCENE = {
           `</div>`
         : "") +
       // the intro's Swiftie only marks his spot in the hall (unseen): he appears there turning to the gate (walkToGate)
-      (intro ? `<img class="sm-pal-sw talker" src="${SW_PAL.still}" alt="" style="visibility:hidden">` : `<img class="sm-pal-sw" src="assets/UI/${pose}.png" alt="">`) +
+      (intro ? `<img class="sm-pal-sw talker" src="${SW_PAL.still}" alt="" style="visibility:hidden">` : `<img class="sm-pal-sw" src="assets/UI/${pose}.webp" alt="">`) +
       (intro ? "" : `<div class="sm-bubble">${smEsc(smText(d.vo))}</div>`);
     host.appendChild(sc);
     /* [repo gate] the intro line is said in the transition screen (the FLN repo's gate, as the phase gates): the hall
