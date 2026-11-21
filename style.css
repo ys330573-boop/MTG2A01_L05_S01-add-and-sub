@@ -3427,3 +3427,10 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .sm-palace-bg .pc-hall{position:absolute;inset:0;z-index:1;opacity:0;transition:opacity .35s ease;}
 .sm-palace-bg .pc-hall.in{opacity:1;}
 .sm-palace-bg .pc-hall-cv{position:absolute;inset:0;width:100%;height:100%;display:block;}
+
+/* [lake palace] (user 2026-11-21) the palace pages show the lake (app.js pcPaint: sky, world, twinkles): no hall arches,
+   night stars, motes or dark floor shade any more; the intro's talking Swiftie sits over the runner canvas */
+.sm-palace-bg .sm-arch,.sm-palace-bg .sm-star,.sm-palace-bg .sm-mote,.sm-palace-bg .sm-pal-light{display:none!important;}
+.sm-palace-bg::after{display:none!important;}
+.sm-palace-bg{background:#4bc6f1;}
+.stage-inner > .sm-lk-talk{position:absolute;z-index:35;pointer-events:none;object-fit:contain;}

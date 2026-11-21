@@ -4034,15 +4034,9 @@ function smOnce(fn){ let done = false; return function(){ if(done) return; done 
 
 /* ---------- palace backdrop (the "रहस्यमयी महल" storyboard) ---------- */
 function smPalaceBG(){
-  /* [art] the palace hall - built from the palace runner pieces (pcHall, painted once on a canvas by pcPaint), the same hall
-     the runner runs through; a soft light breathes at the far arch, sparkles
-     twinkle and a few golden motes drift up. Missing file: the older CSS-built corridor below the picture shows instead. */
-  let stars = "", motes = "";
-  for(let i = 0; i < 18; i++) stars += `<i class="sm-star" style="left:${(i * 53) % 100}%;top:${8 + (i * 29) % 70}%;animation-delay:${(i % 6) * .45}s"></i>`;
-  for(let i = 0; i < 12; i++) motes += `<i class="sm-mote" style="left:${8 + (i * 71) % 86}%;animation-delay:${(i * 1.3) % 9}s;animation-duration:${9 + (i % 4) * 2}s"></i>`;
-  return `<div class="sm-arch a1"></div><div class="sm-arch a2"></div><div class="sm-arch a3"></div><div class="sm-arch a4"></div>` +
-         `<div class="pc-hall"></div>` +
-         `<i class="sm-pal-light"></i>${stars}${motes}`;
+  /* [art] the lake palace (user 2026-11-21) - the runner's own lake, drawn on canvases by pcPaint: the sky with its
+     drifting clouds and birds, the world (hills, palace, lake, causeway, pavilions, lotus) and the twinkles on the water */
+  return `<div class="pc-hall"></div>`;
 }
 function smDoorHTML(color){
   const f = n => smArt("door_" + color + "_" + n);
@@ -4766,6 +4760,7 @@ function smCam(layer, to, ms, ease, hold, layerOnly){
    a canvas over the page draws the palace runner art (assets/Runner, from palace_runner_asset_pack): the far arch, the
    red carpet scrolling towards us in perspective (no vases or statues at its sides - user 2026-11-20), lotus coins on the carpet and
    now and then something in the way - a rolled carpet (jump), a low beam (slide), a chest or cushions (change lane).
+   [lake] (user 2026-11-21) the corridor is now the lake palace's causeway (lkSky / lkGround below).
    The child may play - tap / swipe left-right to change lane, up (or tap the middle) to jump, down to slide; keys work
    too - or do nothing: no question, no failing. Left alone she dodges by herself; caught out she bumps (gently, funny)
    and runs on. At the end the next gate comes out of the light, she runs up to it and stands at its foot - exactly
@@ -4784,7 +4779,7 @@ const PR = {
   FLOOR:400, A:396,                          // the carpet shows from the arch's foot down; distance t = A / (y - VY), in tiles
   T_SW:1.1, HS:270, LANE:.58,                // Swiftie's distance, her height there, lane offset (share of the carpet half-width)
   T_DOOR:2.2, DOOR_H:962,                    // where the gate stops, its height at Swiftie's distance (481 px at T_DOOR)
-  SPEED:1.75, LEN:15.6, FAR:8.6              // tiles a second, length of a run (12 bays of the hall: it ends on the pages' picture), the farthest distance drawn
+  SPEED:1.75, LEN:15, FAR:8.6                // tiles a second, length of a run (three causeway tiles: it ends on the pages' picture), the farthest distance drawn
 };
 const PR_DIR = "assets/Runner/";
 const PR_SPR = {
@@ -4799,9 +4794,9 @@ const PR_SPR = {
 // Everything is passed before LEN - .85, so nothing is left on screen when she stands at the gate.
 const PR_PLANS = [
   [{ p:2.6, k:"coins", lane:0 }, { p:5.2, k:"carpet" }, { p:6.9, k:"coins", lane:-1 }, { p:9.4, k:"chest", lane:-1 },
-   { p:10.6, k:"coins", lane:1 }, { p:12.4, k:"cushions", lane:1 }, { p:13.2, k:"coins", lane:0 }],
+   { p:10.6, k:"coins", lane:1 }, { p:12.2, k:"cushions", lane:1 }, { p:12.9, k:"coins", lane:0 }],
   [{ p:2.6, k:"coins", lane:1 }, { p:5.0, k:"beam" }, { p:6.8, k:"coins", lane:0 }, { p:9.2, k:"cushions", lane:0 },
-   { p:10.4, k:"coins", lane:-1 }, { p:12.2, k:"carpet" }, { p:13.2, k:"coins", lane:0 }],
+   { p:10.4, k:"coins", lane:-1 }, { p:11.9, k:"carpet" }, { p:12.9, k:"coins", lane:0 }],
   [{ p:2.6, k:"coins", lane:-1 }, { p:4.8, k:"carpet" }, { p:6.6, k:"coins", lane:1 }, { p:8.6, k:"beam" },
    { p:10.4, k:"chest", lane:1 }, { p:11.4, k:"coins", lane:0 }, { p:12.8, k:"cushions", lane:-1 }]
 ];
@@ -4811,96 +4806,205 @@ const PR_OBJ = { carpet:{ f:"ob_rolled_carpet", w:760, ar:260 / 600 }, beam:{ f:
 const _prImg = {};
 function prImg(f){ if(!_prImg[f]){ const i = new Image(); i.decoding = "async"; i.src = /\//.test(f) ? f : PR_DIR + f + ".webp"; _prImg[f] = i; } return _prImg[f]; }
 function prPreload(){ [].concat(Object.values(PR_SPR).map(x => x.f), Object.values(PR_OBJ).map(x => x.f)).forEach(prImg); }
-/* [palace hall] (user 2026-11-20: the new background assets, "Palace Runner Assets") the palace hall is built from flat,
-   tileable pieces laid out in one perspective (the runner's: vanishing point PR.VX/VY, floor distance t = PR.A / (y - VY),
-   camera 1/PR.K carpet half-widths above the floor): the far end (pr_far_end, set back to the end of the walls), the
-   ceiling, the marble floor and the carpet (row by row), both side walls (column by column, the right one the left one's
-   mirror; no standing pillars in front of them - user 2026-11-20), and the light of the far arch (fx_light_rays). pcHall(ctx, s) draws it with the track moved on by s: the runner every frame,
-   the palace pages once (s = 0, pcPaint). Every piece repeats every HB.REP, and a run is a whole number of repeats, so a
-   run ends on exactly the picture the next page shows. Far rows / columns use smaller copies of the textures (mips), so
-   nothing combs or shimmers in the distance. */
-const HB = {
-  WALL:2.35, HW:2.6, END:7, NEAR:.42,                  // the walls (carpet half-widths out, high), where they end, nearest drawn
-  REP:(2048 / 1536) * 2.6 / 2,                         // one wall tile (two bays) along the hall, in track units (1.7333)
-  FAR_G:.3476, FAR_SX:.894, FAR_VX:800, FAR_VY:373,    // the far end: scale, horizontal squeeze (its carpet = ours), its vanishing point
-  RAY:{ x:802, y:400, s:.62 }                          // the glow of the far arch on pr_far_end, and the rays' size
+/* [lake palace] (user 2026-11-21: the "2.5D Assets", look B "Kamal jheel" - clean, no lamps, one kind of pavilion on
+   both sides) the palace stands across a lotus lake and Swiftie runs to it on a white marble causeway. The scene is built
+   from flat pieces laid out in the runner's one perspective (vanishing point PR.VX/VY, floor distance t = PR.A / (y - VY)),
+   so it is a real 2.5D world: the lake and the causeway are drawn row by row and scroll towards the camera, the
+   causeway's low arched parapets column by column, the pavilions (chhatris) and lotus clusters stand on the water at
+   their distance with their reflections, the palace and the hills sit on the horizon with theirs, a haze band hides
+   where the water meets the sky, and above it the sun, drifting clouds and birds (their own, slower parallax).
+   lkSky / lkGround draw it for a camera { dy (the horizon moved down: looking up), h (camera height, 1 = Swiftie's
+   eye), X (camera moved sideways, aimed at Swiftie: an orbit), roll }; at rest (LK_CAM0) it is the runner's view.
+   Every piece along the track repeats in a whole fraction of a run (PR.LEN), so a run ends on exactly the picture the
+   next page shows; far rows / columns use smaller copies of the textures (mips), so nothing combs or shimmers. The
+   clouds, birds and twinkles go by one shared clock (lkNow), so the pages and the runner show the same sky. */
+const LK_DIR = "assets/LakeRun/";
+const LK = {
+  PW:1.25,                       // the causeway's half-width (carpet half-widths: Swiftie's lanes are at ±PR.LANE)
+  PT:5, WT:2.5,                  // track length of one causeway tile (two slabs) and of one water tile (also across)
+  PAR_H:1 / 6, PAR_T:.5,         // the parapet's height and the track length of one parapet tile (three arches)
+  FAR:30, NEAR:.42, PROP_FAR:15,             // the farthest water / parapet drawn, nearest parapet, the farthest pavilion
+  CH:{ u:3.2, sp:5, ph:[1.7, 4.2], h:1.95 },                 // pavilions: out from the middle, every sp, phases left / right, height
+  LO:{ u:[-2.1, 2.15, -4.7, 4.6], sp:5, ph:[.55, 3.05, 2.4, 4.85], h:.4 },   // lotus clusters
+  PAL_W:640, HILL_W:2000,
+  SKY_TOP:"#4bc6f1", HAZE:"254,242,213",
+  SUN:{ x:1095, y:92, w:260 },
+  CLOUDS:[ { i:1, x0:80,   y:40,  k:.62, v:7 }, { i:3, x0:820,  y:118, k:.5,  v:5 }, { i:2, x0:1420, y:22,  k:.58, v:6 },
+           { i:4, x0:2050, y:150, k:.42, v:4.5 }, { i:5, x0:430, y:196, k:.36, v:3.5 } ],
+  BIRDS:[ { x0:0, y:150, k:.42, v:62, ph:0 }, { x0:58, y:178, k:.34, v:62, ph:2 }, { x0:-40, y:196, k:.3, v:62, ph:4 } ],
+  TW:[ [-1.9, 1.1], [2.0, 2.3], [-3.9, 3.4], [4.1, .4], [-5.6, 4.5], [5.2, 2.9], [-2.4, 3.9], [2.6, 4.7], [-4.4, .2], [3.7, 1.6] ]
 };
-const HB_FILES = { far:"pr_far_end", wall:"pr_wall_tile", ceil:"pr_ceiling_tile", floor:"pr_floor_tile", carpet:"pr_carpet_tile",
-  rays:"fx_light_rays" };
-let _hbMips = null;
-function hbImgs(){ const o = {}; Object.entries(HB_FILES).forEach(([k, f]) => o[k] = prImg(f)); return o; }
-function hbReady(fn){ const im = hbImgs(); Promise.all(Object.values(im).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve())).then(fn, fn); }
-// mips: each texture also at 1/2, 1/4, 1/8, 1/16 size; the floor also eight across (its rows run past one tile)
-function hbMips(){
-  if(_hbMips) return _hbMips;
-  const im = hbImgs(), ok = i => i.complete && i.naturalWidth > 0;
-  if(![im.wall, im.ceil, im.floor, im.carpet].every(ok)) return null;
+const LK_CAM0 = { dy:0, h:1, X:0, roll:0 };
+// where the camera starts the palace intro: looking up at the sky, high, off to the left, rolled a little
+const LK_INTRO = { dy:820, h:2.3, X:-1.05, roll:-3.2 };
+const LK_FILES = { sky:"lk_sky", sun:"lk_sun", hills:"lk_hills", palace:"lk_palace", chhatri:"lk_chhatri", lotus:"lk_lotus",
+  water:"lk_water_tile", path:"lk_path_tile", parapet:"lk_parapet_tile", birds:"lk_birds", twinkle:"lk_twinkle",
+  c1:"lk_cloud1", c2:"lk_cloud2", c3:"lk_cloud3", c4:"lk_cloud4", c5:"lk_cloud5" };
+const LK_SPR = { birds:{ cw:128, ch:128, gut:6, n:6 }, twinkle:{ cw:96, ch:96, gut:4, n:7 } };
+const LK_BASE = { hills:225 / 232, palace:759 / 765, chhatri:896 / 900, lotus:264 / 267 };   // their bottom edge, share of the height
+let _lkMips = null, _lkRefl = null, _lkT = 0, _lkLast = 0;
+const lkOk = i => i && i.complete && i.naturalWidth > 0;
+function lkImgs(){ const o = {}; Object.entries(LK_FILES).forEach(([k, f]) => o[k] = prImg(LK_DIR + f + ".webp")); return o; }
+function lkReady(fn){ const im = lkImgs(); Promise.all(Object.values(im).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve())).then(fn, fn); }
+// one clock for the sky (clouds, birds, twinkles): it only runs while something draws, at most 50 ms a frame
+function lkNow(){ const now = performance.now(); if(!_lkLast) _lkLast = now; _lkT += Math.min(50, Math.max(0, now - _lkLast)); _lkLast = now; return _lkT; }
+// mips: each texture also at 1/2, 1/4, 1/8, 1/16 size
+function lkMips(){
+  if(_lkMips) return _lkMips;
+  const im = lkImgs(); if(![im.water, im.path, im.parapet].every(lkOk)) return null;
   const chain = (src, n) => { const out = [src]; let cur = src;
     for(let i = 1; i < n; i++){ const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round((cur.naturalWidth || cur.width) / 2)); c.height = Math.max(1, Math.round((cur.naturalHeight || cur.height) / 2));
+      c.width = Math.max(1, Math.round(hbW(cur) / 2)); c.height = Math.max(1, Math.round(hbH(cur) / 2));
       const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(cur, 0, 0, c.width, c.height);
       out.push(c); cur = c; }
     return out; };
-  const across = (lv, k) => { const c = document.createElement("canvas"), w = lv.naturalWidth || lv.width, h = lv.naturalHeight || lv.height;
-    c.width = w * k; c.height = h; const x = c.getContext("2d"); for(let i = 0; i < k; i++) x.drawImage(lv, i * w, 0, w, h); return c; };
-  _hbMips = { wall:chain(im.wall, 5), ceil:chain(im.ceil, 5).map(l => across(l, 2)), floor:chain(im.floor, 5).map(l => across(l, 6)), carpet:chain(im.carpet, 5) };
-  return _hbMips;
+  _lkMips = { water:chain(im.water, 6), path:chain(im.path, 6), parapet:chain(im.parapet, 5), pats:new WeakMap() };
+  return _lkMips;
+}
+// the reflections: the picture upside down, fading out downwards (made once)
+function lkRefl(){
+  if(_lkRefl) return _lkRefl;
+  const im = lkImgs(); if(![im.palace, im.hills, im.chhatri].every(lkOk)) return null;
+  const flip = (src, a0, len) => { const w = src.naturalWidth, h = src.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); x.translate(0, h); x.scale(1, -1); x.drawImage(src, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = "destination-in"; const g = x.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(0,0,0,${a0})`); g.addColorStop(len, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g; x.fillRect(0, 0, w, h); return c; };
+  _lkRefl = { palace:flip(im.palace, .42, .8), hills:flip(im.hills, .3, .9), chhatri:flip(im.chhatri, .36, .75) };
+  return _lkRefl;
 }
 const hbW = (c) => c.naturalWidth || c.width, hbH = (c) => c.naturalHeight || c.height;
 const hbLv = (texPerPx, n, kpx) => Math.max(0, Math.min(n - 1, Math.floor(Math.log2(Math.max(1e-6, texPerPx / kpx)))));
 const hbMod = (a, m) => ((a % m) + m) % m;
-// the hall at track position s
-function pcHall(ctx, s, clock, kpx){
-  const im = hbImgs(), M = hbMips(), KA = PR.K * PR.A, ok = i => i.complete && i.naturalWidth > 0;
-  ctx.fillStyle = "#2a1c58"; ctx.fillRect(0, 0, PR.W, PR.H);
-  // the far end, set back to the end of the walls (scaled about its own vanishing point onto ours)
-  if(ok(im.far)){ const g = HB.FAR_G * PR.W / 1600, gx = g * HB.FAR_SX;
-    ctx.drawImage(im.far, PR.VX - HB.FAR_VX * gx, PR.VY - HB.FAR_VY * g, 1600 * gx, 900 * g); }
-  if(!M) return;
-  const yEnd = PR.VY + PR.A / HB.END, cEnd = PR.VY - KA * (HB.HW - 1 / PR.K) / HB.END;
-  // the ceiling, row by row (a beam over every pair of pillars)
-  for(let y = 0; y < cEnd; y += 1){
-    const t = KA * (HB.HW - 1 / PR.K) / (PR.VY - y), half = KA * HB.WALL / t, v = hbMod((t + s) / (HB.REP / 2) + .5, 1);
-    const lv = hbLv(Math.max(1024 / (2 * half), 512 / (HB.REP / 2) * t * t / (KA * (HB.HW - 1 / PR.K))), M.ceil.length, kpx);
-    const L = M.ceil[lv], tw = hbW(L) / 2, th = hbH(L);
-    ctx.drawImage(L, 0, Math.min(th - 1, Math.floor(v * th)), tw, 1, PR.VX - half, y, half * 2, 1.5);
+// the camera's projection: floor point (u across, t ahead) -> screen; t of a floor row
+function lkProj(cam){
+  cam = cam || LK_CAM0;
+  const KA = PR.K * PR.A, hz = PR.VY + cam.dy, yaw = KA * cam.X / PR.T_SW, cx = PR.VX + yaw;
+  return { KA, hz, cx, yaw,
+    y:(t, hg) => hz + (PR.A * cam.h - KA * (hg || 0)) / t,
+    x:(u, t) => cx + KA * (u - cam.X) / t,
+    t:(y) => PR.A * cam.h / (y - hz) };
+}
+// the sky: gradient, sun, clouds, birds (a slower parallax than the world: they are far)
+function lkSky(ctx, clock, cam){
+  cam = cam || LK_CAM0;
+  const im = lkImgs(), P = lkProj(cam), px = P.yaw * .5, py = cam.dy * .55;
+  ctx.fillStyle = LK.SKY_TOP; ctx.fillRect(-400, -400, PR.W + 800, PR.H + 800);
+  if(lkOk(im.sky)) ctx.drawImage(im.sky, -400, P.hz - 900, PR.W + 800, 904);   // its warm bottom on the horizon
+  if(lkOk(im.sun)){ const w = LK.SUN.w; ctx.drawImage(im.sun, LK.SUN.x + px - w / 2, LK.SUN.y + py - w / 2, w, w); }
+  LK.CLOUDS.forEach(c => { const ci = im["c" + c.i]; if(!lkOk(ci)) return;
+    const w = ci.naturalWidth * c.k, h = ci.naturalHeight * c.k, x = hbMod(c.x0 + clock * c.v / 1000, 2600) - 560;
+    ctx.drawImage(ci, x + px * (.7 + c.k * .4), c.y + py * (.8 + c.k * .3), w, h); });
+  if(lkOk(im.birds)){ const S = LK_SPR.birds;
+    LK.BIRDS.forEach(b => { const x = hbMod(b.x0 + clock * b.v / 1000, 3600) - 300, y = b.y + Math.sin(clock / 700 + b.ph) * 6;
+      const f = Math.floor(clock / 110 + b.ph) % S.n, w = S.cw * b.k, h = S.ch * b.k;
+      ctx.drawImage(im.birds, f * (S.cw + S.gut), 0, S.cw, S.ch, x + px * .8 - w / 2, y + py - h / 2, w, h); }); }
+}
+// the world on and above the water: hills, palace, lake, reflections, twinkles, the causeway, its parapets, pavilions, lotus
+function lkGround(ctx, s, clock, kpx, cam, o){
+  cam = cam || LK_CAM0; o = o || {};
+  const im = lkImgs(), M = lkMips(), R = lkRefl(), P = lkProj(cam), KA = P.KA, hz = P.hz;
+  const W0 = -400, W1 = PR.W + 400, Y1 = PR.H + 160;
+  // the hills and the palace, standing on the horizon
+  if(lkOk(im.hills)){ const w = LK.HILL_W, h = w * im.hills.naturalHeight / im.hills.naturalWidth;
+    ctx.drawImage(im.hills, P.cx - w / 2, hz - h * LK_BASE.hills, w, h); }
+  if(lkOk(im.palace)){ const w = LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
+    ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4, w, h); }
+  if(!M || hz >= Y1) return;
+  // the lake, row by row (the water tile in perspective, scrolling with her)
+  { const pats = M.pats.get(ctx) || M.water.map(L => ctx.createPattern(L, "repeat")); M.pats.set(ctx, pats);
+    for(let y = Math.max(Math.floor(hz), -200), st = 1; y < Y1; y += st){   // (rows of 2 px once a texel is about a pixel: half the work)
+      const d = y + .5 - hz; st = d > 70 ? 2 : 1; if(d <= .3) continue;
+      const t = PR.A * cam.h / d, ppu = KA / t, dz = t * t / (PR.A * cam.h);
+      const lv = hbLv(Math.max(1024 / LK.WT / ppu, 1024 / LK.WT * dz), M.water.length, kpx), L = M.water[lv], n = hbW(L);
+      const sx = LK.WT / n * ppu, vt = hbMod((t + s) / LK.WT, 1) * n, pat = pats[lv];
+      pat.setTransform(new DOMMatrix([sx, 0, 0, 1, P.x(0, t), y - vt]));
+      ctx.fillStyle = pat; ctx.fillRect(W0, y, W1 - W0, st + .4);
+    } }
+  // the palace and the hills, mirrored in the water
+  if(R){ { const w = LK.HILL_W, h = w * hbH(R.hills) / hbW(R.hills); ctx.drawImage(R.hills, P.cx - w / 2, hz - h * (1 - LK_BASE.hills), w, h); }
+    { const w = LK.PAL_W, h = w * hbH(R.palace) / hbW(R.palace); ctx.drawImage(R.palace, P.cx - w / 2, hz + 4 - h * (1 - LK_BASE.palace), w, h); } }
+  // twinkles on the water
+  if(o.twinkle !== false) lkTwinkle(ctx, s, clock, cam);
+  // the haze where the water meets the sky
+  { const g = ctx.createLinearGradient(0, hz - 46, 0, hz + 70);
+    g.addColorStop(0, `rgba(${LK.HAZE},0)`); g.addColorStop(.42, `rgba(${LK.HAZE},.55)`); g.addColorStop(1, `rgba(${LK.HAZE},0)`);
+    ctx.fillStyle = g; ctx.fillRect(W0, hz - 46, W1 - W0, 116); }
+  // the causeway, row by row
+  for(let y = Math.floor(hz) + 1; y < Y1; y++){
+    const d = y + .5 - hz; if(d <= .3) continue;
+    const t = PR.A * cam.h / d; if(t < LK.NEAR * .5) break;
+    const xl = P.x(-LK.PW, t), xr = P.x(LK.PW, t), dz = t * t / (PR.A * cam.h);
+    const lv = hbLv(Math.max(512 / Math.max(.5, xr - xl), 1024 / LK.PT * dz), M.path.length, kpx), L = M.path[lv];
+    const v = hbMod((t + s) / LK.PT, 1), th = hbH(L);
+    ctx.drawImage(L, 0, Math.min(th - 1, Math.floor(v * th)), hbW(L), 1, xl, y, xr - xl, 1.4);
   }
-  // the floor (marble, wall to wall) and the carpet over it, row by row
-  const FT = HB.REP;   // a floor tile: REP half-widths square (= REP / 2 track units deep)
-  for(let y = Math.floor(yEnd); y < PR.H; y += 1){
-    const d = y - PR.VY, t = PR.A / d, half = PR.K * d * HB.WALL, hpx = PR.K * d, dz = PR.A / (d * d);
-    { const tile = hpx * FT, lv = hbLv(Math.max(512 / tile, 512 * dz / (FT / 2)), M.floor.length, kpx), L = M.floor[lv];
-      const ts = hbH(L), v = hbMod((t + s) / (FT / 2), 1), u0 = hbMod(-HB.WALL / FT, 1) * ts, span = 2 * HB.WALL / FT * ts;
-      ctx.drawImage(L, u0, Math.min(ts - 1, Math.floor(v * ts)), Math.min(span, hbW(L) - u0), 1, PR.VX - half, y, half * 2, 1.5); }
-    { const lv = hbLv(Math.max(512 / (2 * hpx), 1024 * dz / HB.REP), M.carpet.length, kpx), L = M.carpet[lv];
-      const v = hbMod((t + s) / HB.REP, 1);
-      ctx.drawImage(L, 0, Math.min(hbH(L) - 1, Math.floor(v * hbH(L))), hbW(L), 1, PR.VX - hpx, y, hpx * 2, 1.5); }
-  }
-  // the light of the far arch, breathing, over the far floor
-  if(ok(im.rays)){ const g = HB.FAR_G * PR.W / 1600, cx = PR.VX + (HB.RAY.x - HB.FAR_VX) * g * HB.FAR_SX, cy = PR.VY + (HB.RAY.y - HB.FAR_VY) * g;
-    const rs = HB.RAY.s * PR.W / 1600, a = .55 + .25 * Math.sin(clock / 900);
-    ctx.globalAlpha = a; ctx.drawImage(im.rays, cx - 800 * rs, cy - 423 * rs, 1600 * rs, 900 * rs); ctx.globalAlpha = 1; }
-  // the side walls, column by column (one slice of the wall tile at the column's depth)
-  const L0 = M.wall, xFar = KA * HB.WALL / HB.END;
-  for(let dxs = PR.VX + 1; dxs > xFar; dxs -= 1){
-    const t = KA * HB.WALL / dxs; if(t < HB.NEAR) continue;
-    const base = PR.VY + PR.A / t, h = KA * HB.HW / t, u = hbMod((t + s) / HB.REP, 1);
-    const lv = hbLv(Math.max(1536 / h, 2048 * KA * HB.WALL / (dxs * dxs) / HB.REP), L0.length, kpx), L = L0[lv];
-    const sx = Math.min(hbW(L) - 1, Math.floor(u * hbW(L)));
-    ctx.globalAlpha = Math.max(0, Math.min(1, (HB.END - t) / .8));
-    ctx.drawImage(L, sx, 0, 1, hbH(L), PR.VX - dxs - .8, base - h, 1.7, h);
-    ctx.drawImage(L, sx, 0, 1, hbH(L), PR.VX + dxs - .9, base - h, 1.7, h);
-  }
+  // its two low parapets (their inner faces), column by column
+  [-1, 1].forEach(sg => {
+    const L0 = M.parapet, num = KA * (sg * LK.PW - cam.X);
+    if(num * sg <= 0) return;                       // (the camera is outside this parapet: its inner face is turned away)
+    for(let i = 0; i < 1400; i++){
+      const x = sg < 0 ? Math.floor(P.cx) - 1 - i : Math.ceil(P.cx) + i, dx = x + .5 - P.cx;
+      if(x < W0 || x > W1) break;
+      const t = num / dx; if(t <= 0) continue; if(t > LK.FAR) continue; if(t < LK.NEAR) break;
+      const base = P.y(t), top = P.y(t, LK.PAR_H), hh = base - top;
+      const lv = hbLv(Math.max(240 / hh, 720 / LK.PAR_T * t / Math.abs(dx)), L0.length, kpx), L = L0[lv];
+      const u = hbMod((t + s) / LK.PAR_T, 1), sx = Math.min(hbW(L) - 1, Math.floor(u * hbW(L)));
+      ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 4));
+      ctx.drawImage(L, sx, 0, 1, hbH(L), x - .35, top, 1.7, hh);
+    }
+    ctx.globalAlpha = 1;
+  });
+  // the pavilions and the lotus clusters on the water, far to near, the pavilions with their reflections
+  const list = [], span = PR.LEN;
+  // (only the nearer ones, fading in out of the haze: far away they only cluttered the palace's steps)
+  [-1, 1].forEach((sg, si) => { for(let k = 0; k < span * 2 / LK.CH.sp; k++){ const t = hbMod(LK.CH.ph[si] + k * LK.CH.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR) list.push({ k:"ch", u:sg * LK.CH.u, t }); } });
+  LK.LO.u.forEach((u, i) => { for(let k = 0; k < span * 2 / LK.LO.sp; k++){ const t = hbMod(LK.LO.ph[i] + k * LK.LO.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR - 3) list.push({ k:"lo", u, t }); } });
+  list.sort((a, b) => b.t - a.t).forEach(e => {
+    const base = P.y(e.t), x = P.x(e.u, e.t), a = Math.max(0, Math.min(1, (LK.PROP_FAR - (e.k === "lo" ? 3 : 0) - e.t) / 3.5));
+    if(base < hz) return;
+    ctx.globalAlpha = a;
+    if(e.k === "ch" && lkOk(im.chhatri)){ const h = LK.CH.h * KA / e.t, w = h * im.chhatri.naturalWidth / im.chhatri.naturalHeight;
+      if(R) ctx.drawImage(R.chhatri, x - w / 2, base - h * (1 - LK_BASE.chhatri), w, h);
+      ctx.drawImage(im.chhatri, x - w / 2, base - h * LK_BASE.chhatri, w, h); }
+    else if(e.k === "lo" && lkOk(im.lotus)){ const h = LK.LO.h * KA / e.t, w = h * im.lotus.naturalWidth / im.lotus.naturalHeight;
+      ctx.drawImage(im.lotus, x - w / 2, base - h * LK_BASE.lotus, w, h); }
+  });
   ctx.globalAlpha = 1;
 }
-// a palace page's hall: a canvas painted once (s = 0) once its pictures are in
+// twinkles: a few points of light on the water, each shining now and then
+function lkTwinkle(ctx, s, clock, cam){
+  const im = lkImgs(); if(!lkOk(im.twinkle)) return;
+  const P = lkProj(cam || LK_CAM0), S = LK_SPR.twinkle;
+  LK.TW.forEach(([u, z0], i) => {
+    const t = hbMod(z0 - s, PR.LEN / 2) + .9 + (i % 3) * 2.6; if(t > 18) return;
+    const f = Math.floor(clock / 95 + i * 5.3) % (S.n * 3); if(f >= S.n) return;   // shines a seventh... then rests
+    const y = P.y(t), x = P.x(u, t), sz = Math.min(64, 30 * P.KA / t / 100 * 3.2);
+    if(y < P.hz + 4) return;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (18 - t) / 5));
+    ctx.drawImage(im.twinkle, f * (S.cw + S.gut), 0, S.cw, S.ch, x - sz / 2, y - sz / 2, sz, sz);
+  });
+  ctx.globalAlpha = 1;
+}
+// a palace page's lake: the sky (alive: clouds and birds drift), the world (painted once), the twinkles (alive)
 function pcPaint(host){
   if(!host) return;
   const kpx = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scale")) || 1) * (window.devicePixelRatio || 1));
-  const cv = document.createElement("canvas"); cv.className = "pc-hall-cv"; cv.width = Math.round(PR.W * kpx); cv.height = Math.round(PR.H * kpx);
-  host.appendChild(cv);
-  hbReady(() => { const ctx = cv.getContext("2d"); ctx.setTransform(kpx, 0, 0, kpx, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    pcHall(ctx, 0, 0, kpx); host.classList.add("in"); });
+  const mk = (cls) => { const cv = document.createElement("canvas"); cv.className = "pc-hall-cv " + cls; cv.width = Math.round(PR.W * kpx); cv.height = Math.round(PR.H * kpx);
+    host.appendChild(cv); const ctx = cv.getContext("2d"); ctx.setTransform(kpx, 0, 0, kpx, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; return { cv, ctx }; };
+  const sky = mk("lk-sky"), ground = mk("lk-ground"), tw = mk("lk-tw");
+  lkReady(() => {
+    ground.ctx.clearRect(0, 0, PR.W, PR.H); lkGround(ground.ctx, 0, 0, kpx, LK_CAM0, { twinkle:false }); host.classList.add("in");
+    let last = 0;
+    const loop = (now) => {
+      if(!host.isConnected) return;
+      if(now - last > 40){ last = now; const c = lkNow();   // (25 a second is plenty for drifting clouds)
+        sky.ctx.clearRect(0, 0, PR.W, PR.H); lkSky(sky.ctx, c, LK_CAM0);
+        tw.ctx.clearRect(0, 0, PR.W, PR.H); lkTwinkle(tw.ctx, 0, c, LK_CAM0); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
 }
 function smRunner(o){
   const host = $("stage").querySelector(".stage-inner");
@@ -4922,7 +5026,35 @@ function smRunner(o){
   let s = 0, v = 0, clock = 0, last = performance.now(), phase = "run", phaseT = 0, coins = 0, shake = 0, slow = 0;
   let lane = 0, laneX = 0, act = null, actT = 0, idle = 0, me = PR.T_SW, done = false, fade = o.fadeIn ? 0 : 1, arriveT = -1;
   const fx = [];
-  const motes = Array.from({ length:34 }, (_, i) => ({ a:i * 2.399, r:20 + (i * 37) % 300 }));
+  /* [palace intro] (user 2026-11-21) o.intro: the camera starts up in the sky, off to one side; start() cranes it down and
+     swings it round (GSAP) until it settles behind Swiftie, who stands on the causeway facing us; she says her line
+     (o.talk - the page plays the VO; she is the talking picture meanwhile), turns round to the palace, hops and runs */
+  const cam = Object.assign({}, o.intro ? LK_INTRO : LK_CAM0);
+  let P = lkProj(cam), camTl = null, talkImg = null, started = false;
+  if(o.intro) phase = "intro";
+  const TURN_CX = [192, 194, 202, 201, 202.5, 204.5];   // each turn pose's figure centre in its 380 px cell
+  const front = img(SW_PAL.still), turnSheet = sprImg(SPR_TURN);
+  const frontBox = () => { const f = PR.T_SW / me, S = 266.6 * f, x = xAt(0, me), y = yAt(me);
+    return { x:x - S * 259 / 540, y:y - S * 505 / 540, w:S, h:S }; };
+  const settle = () => {
+    camTl = null; Object.assign(cam, LK_CAM0);
+    if(!o.talk){ phase = "turn"; phaseT = 0; return; }
+    phase = "talk";
+    const b = frontBox(); talkImg = smEl("img", "sm-lk-talk"); talkImg.src = SW_PAL.talk; talkImg.alt = "";
+    talkImg.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
+    host.appendChild(talkImg);
+    o.talk(() => { if(done) return; if(talkImg){ talkImg.remove(); talkImg = null; } phase = "turn"; phaseT = 0; });
+  };
+  const start = () => {
+    if(phase !== "intro" || started) return; started = true;
+    const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if(rm || !window.gsap){ settle(); return; }
+    camTl = gsap.timeline({ onComplete:settle });
+    camTl.to(cam, { dy:0, duration:3.1, ease:"power2.inOut" }, .35)
+         .to(cam, { h:1, duration:3.2, ease:"power2.inOut" }, .3)
+         .to(cam, { X:0, duration:3.3, ease:"sine.inOut" }, .2)
+         .to(cam, { roll:0, duration:3.0, ease:"sine.inOut" }, .35);
+  };
   const busy = () => act === "jump" || act === "slide" || act === "bump";
   const setAct = (k) => { act = k; actT = 0; };
   const go = (d) => { if(phase !== "run") return; const n = Math.max(-1, Math.min(1, lane + d)); if(n === lane) return; lane = n; if(!busy()) setAct(d < 0 ? "lean_l" : "lean_r"); };
@@ -4944,7 +5076,7 @@ function smRunner(o){
     if(k === "ArrowLeft") go(-1); else if(k === "ArrowRight") go(1); else if(k === "ArrowDown") slide(); else jump();
   };
   cv.addEventListener("pointerdown", pd); cv.addEventListener("pointerup", pu); document.addEventListener("keydown", kd);
-  const yAt = t => PR.VY + PR.A / t, hwAt = y => PR.K * (y - PR.VY);
+  const yAt = t => P.y(t), xAt = (u, t) => P.x(u, t);
   const cell = (spec, i, x, y, w, h) => { const im = img(spec.f); if(!ok(im)) return;
     ctx.drawImage(im, i * (spec.cw + spec.gut), 0, spec.cw, spec.ch, x, y, w, h); };
   const airborne = () => act === "jump" && actT > 90 && actT < 540, sliding = () => act === "slide" && actT > 60 && actT < 720;
@@ -4966,7 +5098,13 @@ function smRunner(o){
     });
   };
   const drawMe = () => {
-    const y0 = yAt(me), f = PR.T_SW / me, hs = PR.HS * f, ws = hs * .75, x = PR.VX + laneX * PR.LANE * hwAt(y0);
+    const y0 = yAt(me), f = PR.T_SW / me, hs = PR.HS * f, ws = hs * .75, x = xAt(laneX * PR.LANE, me);
+    if(phase === "intro" || phase === "talk" || phase === "turn"){   // the palace intro: facing us, then turning round
+      ctx.fillStyle = "rgba(20,60,90,.22)"; ctx.beginPath(); ctx.ellipse(x, y0 + 2, ws * .34, ws * .085, 0, 0, Math.PI * 2); ctx.fill();
+      if(phase === "turn"){ const i = Math.min(5, Math.floor(phaseT / 95)), k = 235.5 * f / 342, c = 380 * k;
+        if(lkOk(turnSheet)) ctx.drawImage(turnSheet, i * (SPR_TURN.cw + SPR_TURN.gut), 0, SPR_TURN.cw, SPR_TURN.ch, x - TURN_CX[i] * k, y0 - 359 * k, c, c); }
+      else if(phase === "intro" && lkOk(front)){ const b = frontBox(); ctx.drawImage(front, b.x, b.y, b.w, b.h); }
+      return; }
     if(phase === "stand"){   // at the gate's foot: the gate page's own Swiftie (sw_back), in the very same box
       if(ok(swBack)){ const h = 137.9, w = h * .75; ctx.drawImage(swBack, 669.1 - w / 2, 503 - h, w, h); } return; }
     let spec = PR_SPR.run, i = Math.floor(clock / 85) % 8, rise = 0;
@@ -4984,8 +5122,10 @@ function smRunner(o){
     const sp = Math.max(0, Math.min(1, v / PR.SPEED));                       // how fast she is going (0 standing .. 1)
     const bob = phase === "run" ? Math.abs(Math.sin(clock / 85 * Math.PI / 2)) * 3 * sp : 0;   // the camera rides her steps
     ctx.translate(sh, bob); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    // the hall - the pages' own hall, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture);
-    pcHall(ctx, s, clock, kpx);
+    if(cam.roll){ const ry = 420; ctx.translate(PR.VX, ry); ctx.rotate(cam.roll * Math.PI / 180); ctx.translate(-PR.VX, -ry); }
+    // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture)
+    P = lkProj(cam);
+    const lc = lkNow(); lkSky(ctx, lc, cam); lkGround(ctx, s, lc, kpx, cam);
     // everything on the track, far to near, with Swiftie in her place
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
@@ -4995,26 +5135,21 @@ function smRunner(o){
     list.forEach(e => {
       const t = e.t, y = yAt(t), f = PR.T_SW / t;
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
-      if(e.door){ if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600; ctx.drawImage(doorImg, PR.VX - w / 2, y - h, w, h); } }
+      if(e.door){ if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600; ctx.drawImage(doorImg, xAt(0, t) - w / 2, y - h, w, h); } }
       else if(e.me){ ctx.globalAlpha = 1; drawMe(); }
       else {
-        const it = e.it, hw = hwAt(y);
-        if(it.k === "coin"){ const sz = 74 * f, x = PR.VX + it.lane * PR.LANE * hw;
+        const it = e.it;
+        if(it.k === "coin"){ const sz = 74 * f, x = xAt(it.lane * PR.LANE, t);
           cell(PR_SPR.coin, Math.floor(clock / 90) % 6, x - sz / 2, y - sz - 16 * f + Math.sin(clock / 260 + it.p * 3) * 5 * f, sz, sz); }
         else { const ob = PR_OBJ[it.k], w = ob.w * f, h = w * ob.ar, im = img(ob.f);
-          const x = it.lane == null ? PR.VX : PR.VX + it.lane * PR.LANE * hw;
+          const x = xAt(it.lane == null ? 0 : it.lane * PR.LANE, t);
           if(ok(im)) ctx.drawImage(im, x - w / 2, y - h, w, h); }
       }
       ctx.globalAlpha = 1;
     });
-    // golden motes stream out of the far light, faster the faster she runs
-    { const sp = Math.max(0, Math.min(1, v / PR.SPEED)); if(sp > .05){ ctx.fillStyle = "rgba(255,226,150,1)";
-      motes.forEach(m => { const x = PR.VX + Math.cos(m.a) * m.r, y = PR.VY + 10 + Math.sin(m.a) * m.r * .62, sz = 1 + m.r / 120;
-        ctx.globalAlpha = sp * Math.min(1, m.r / 120) * .75; ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill(); });
-      ctx.globalAlpha = 1; } }
     // sparkles (a coin taken) and dust (a landing), at her feet
     fx.forEach(e => { const spec = PR_SPR[e.k], i = Math.floor(e.t / (e.k === "spark" ? 70 : 80)); if(i >= spec.n) return;
-      const y0 = yAt(me), x = PR.VX + laneX * PR.LANE * hwAt(y0), sz = e.k === "spark" ? 170 : 150, h = sz * spec.ch / spec.cw;
+      const y0 = yAt(me), x = xAt(laneX * PR.LANE, me), sz = e.k === "spark" ? 170 : 150, h = sz * spec.ch / spec.cw;
       cell(spec, i, x - sz / 2, e.k === "spark" ? y0 - PR.HS * .75 - sz / 2 : y0 - h * .7, sz, h); });
     // coins taken, top right
     if(coins){ cell(PR_SPR.coin, 0, PR.W - 168, 26, 56, 56);
@@ -5023,7 +5158,7 @@ function smRunner(o){
     // how to play, for the first seconds: big golden arrows round her (left, right, up), each bouncing the way it points
     if(phase === "run" && s < 2.6 && fade >= 1){
       const al = Math.min(1, (2.6 - s) / .6), bounce = Math.abs(Math.sin(clock / 210)) * 14;
-      const y0 = yAt(PR.T_SW) - PR.HS * .5, x0 = PR.VX + laneX * PR.LANE * hwAt(yAt(PR.T_SW));
+      const y0 = yAt(PR.T_SW) - PR.HS * .5, x0 = xAt(laneX * PR.LANE, PR.T_SW);
       ctx.globalAlpha = Math.max(0, al); ctx.lineJoin = "round";
       [[-1, 0], [1, 0], [0, -1]].forEach(([dx, dy]) => {
         const cx = x0 + dx * (175 + bounce), cy = y0 + dy * (190 + bounce), tip = 34, back = 18, half = 30;
@@ -5034,7 +5169,8 @@ function smRunner(o){
       ctx.globalAlpha = 1;
     }
   };
-  const cleanup = () => { if(done) return; done = true; document.removeEventListener("keydown", kd); cv.remove(); };
+  const cleanup = () => { if(done) return; done = true; document.removeEventListener("keydown", kd); cv.remove();
+    if(camTl){ camTl.kill(); camTl = null; } if(talkImg){ talkImg.remove(); talkImg = null; } };
   const step = (now) => {
     if(done) return;
     if(!cv.isConnected){ cleanup(); return; }
@@ -5047,7 +5183,7 @@ function smRunner(o){
     shake = Math.max(0, shake - dt); slow = Math.max(0, slow - dt);
     laneX += (lane - laneX) * (1 - Math.exp(-dt / 90));
     fx.forEach(e => { e.t += dt; });
-    { const sp = Math.max(0, Math.min(1, v / PR.SPEED)); motes.forEach(m => { m.r *= 1 + dt * .0016 * (.3 + sp); if(m.r > 900){ m.r = 18 + Math.random() * 40; m.a += 1.7; } }); }
+    if(phase === "turn"){ phaseT += dt; if(phaseT >= 6 * 95 + 60){ phase = "run"; phaseT = 0; idle = 0; jump(); } }
     if(phase === "run"){
       const left = PR.LEN - s, top = PR.SPEED * (slow ? .45 + .55 * (1 - slow / 900) : 1);
       const target = left < 1.6 ? Math.max(.35, top * Math.sqrt(Math.max(0, left) / 1.6)) : top;
@@ -5073,9 +5209,9 @@ function smRunner(o){
     requestAnimationFrame(step);
   };
   prPreload();
-  const ready = [img(PR_SPR.run.f)].concat(Object.values(hbImgs())).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
+  const ready = [img(PR_SPR.run.f), front, turnSheet].concat(Object.values(lkImgs())).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
   draw(); Promise.all(ready).then(() => { last = performance.now(); requestAnimationFrame(step); });
-  return { cancel:cleanup, get coins(){ return coins; } };
+  return { cancel:cleanup, start, get coins(){ return coins; } };
 }
 // walking away up the hall to (dx,dy), shrinking to s1: an even pace in depth (so it slows on screen as he gets
 // smaller), a little bob and sway in every step. Uses translate/scale/rotate so CSS can hold the end pose.
@@ -5205,6 +5341,11 @@ SlideModules.PALACE_SCENE = {
     let cam = null;
     if(toGate){ $("navBtn").style.display = "none"; sc.classList.add("to-gate"); cam = smStageLayer(sc, "sm-cam"); cam.innerHTML = smDoorHTML(toGate.data.door); }
     smCam(cam, null, 0);
+    /* [palace intro] (user 2026-11-21) the camera comes down out of the sky over the lake, swings round to Swiftie on the
+       causeway, she says the palace line (vo_pl_intro), turns round, hops and runs to the first gate */
+    const intro2 = toGate && swImg ? smRunner({ door:toGate.data.door, plan:0, intro:true, waitPage:true,
+      talk:(done) => { setSwMood("talk"); smPlay(d.vo, [], done); },
+      onArrive:() => { if(!alive()) return; window.__palArrive = toGate.id; completeSlide(true); } }) : null;
     const walkToGate = () => {
       const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), T = ms => rm ? 0 : ms;
       const front = sc.querySelector(".sm-pal-sw"), bub = sc.querySelector(".sm-bubble"), rib = sc.querySelector(".sm-ribbon");
@@ -5228,6 +5369,7 @@ SlideModules.PALACE_SCENE = {
         a.onfinish = () => { if(!alive()) return; window.__palArrive = toGate.id; completeSlide(true); };
       };
       const walk = () => smLater(alive, T(300), runNow);
+      if(intro2){ intro2.start(); return; }
       if(front.classList.contains("talker") && !rm){
         /* (user 2026-11-19) after "अब आपकी बारी!" she comes in from the LEFT, walking to the right (her profile, hopping
            along, slowing down as she arrives), stops on the carpet, turns round to the gate - only the clean poses, one after
