@@ -4039,17 +4039,35 @@ function smPalaceBG(){
   return `<div class="pc-hall"></div>`;
 }
 function smDoorHTML(color){
-  const f = n => smArt("door_" + color + "_" + n);
+  const f = n => smArt("door_" + color + "_" + n), mk = `-webkit-mask-image:url(${f("mask")});mask-image:url(${f("mask")})`;
+  /* [door UX] (user 2026-11-21) the gate stands on the causeway: a soft contact shadow and its reflection in the polished
+     marble; when it opens the opening is a real window onto the lake behind it (dr-view: the lake drawn live, lined up
+     with the scene round the gate - smDoorView), bright and clear (the light floods out once, then clears), the leaves
+     darken as they swing in, a marble threshold, and sparkles drift out of the opening */
   return `<div class="sm-door2 c-${color}">` +
-           /* (user 2026-11-19, option A) the open gate shows the next hall through its opening - no pink swirl. The hall is
-              painted into the open-gate picture exactly in its opening (door_<c>_open_view), and a light the exact shape
-              of that opening (door_<c>_mask) floods out as the leaves swing, then settles */
-           `<img class="dr-open" src="${f("open_view")}" alt="" draggable="false">` +
-           `<div class="dr-portal" style="-webkit-mask-image:url(${f("mask")});mask-image:url(${f("mask")})"></div>` +
+           `<i class="dr-shadow"></i>` +
+           `<img class="dr-refl c" src="${f("closed")}" alt="" draggable="false"><img class="dr-refl o" src="${f("frame_open")}" alt="" draggable="false">` +
+           `<div class="dr-view" style="${mk}"><canvas></canvas></div>` +
+           `<img class="dr-open" src="${f("frame_open")}" alt="" draggable="false">` +
+           `<i class="dr-step"></i>` +
+           `<div class="dr-portal" style="${mk}"></div>` +
            `<img class="dr-closed" src="${f("closed")}" alt="" draggable="false">` +
            `<img class="dr-leaf l" src="${f("closed")}" alt="" draggable="false"><img class="dr-leaf r" src="${f("closed")}" alt="" draggable="false">` +
            `<i class="dr-glow"></i><i class="dr-flash"></i>` +
+           [[-34, -120], [26, -150], [-12, -90], [40, -100], [-44, -60], [8, -170]].map(([dx, dy], i) =>
+             `<i class="dr-spk" style="--dx:${dx}px;--dy:${dy}px;animation-delay:${(i * .42).toFixed(2)}s"></i>`).join("") +
          `</div>`;
+}
+// the opening of a gate (.sm-door2) as a window onto the lake: the scene drawn into it exactly where it lies on screen
+function smDoorView(door){
+  const cv = door && door.querySelector(".dr-view canvas"), gr = document.querySelector("#smPalaceBg .lk-ground");
+  if(!cv || !gr) return;
+  const g = gr.getBoundingClientRect(), r = cv.getBoundingClientRect(); if(!g.width || !r.width) return;
+  const sc = g.width / PR.W, x0 = (r.left - g.left) / sc, y0 = (r.top - g.top) / sc, w = r.width / sc;
+  const k = Math.min(2.5, r.width * (window.devicePixelRatio || 1) / w);
+  cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(r.height / sc * k));
+  lkReady(() => { const ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    const c = lkNow(); lkSky(ctx, c, LK_CAM0); lkGround(ctx, 0, c, k, LK_CAM0, { twinkle:false }); });
 }
 
 SlideModules.STORY_READ = {
@@ -5245,7 +5263,11 @@ function smRunner(o){
     list.forEach(e => {
       const t = e.t, y = yAt(t), f = PR.T_SW / t;
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
-      if(e.door){ if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600; ctx.drawImage(doorImg, xAt(0, t) - w / 2, y - h, w, h); } }
+      if(e.door){ if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600, x = xAt(0, t) - w / 2, a = ctx.globalAlpha;   // (its shadow and reflection, as on the gate page)
+        ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y - h * .01, w * .46, h * .04, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 1, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
+        ctx.translate(0, 2 * y - 2); ctx.scale(1, -1); ctx.drawImage(doorImg, x, y - h, w, h); ctx.restore(); ctx.globalAlpha = a;
+        ctx.drawImage(doorImg, x, y - h, w, h); } }
       else if(e.me){ ctx.globalAlpha = 1; drawMe(); }
       else {
         const it = e.it;
@@ -5690,7 +5712,8 @@ SlideModules.STORY_FILL = {
         // the scroll is sealed and flies back into the gate → the door opens → portal → Swiftie walks through
         sealAndReturn(() => {
           wrap.classList.add("charge"); sfxSparkle();
-          smLater(alive, 750, () => { wrap.classList.add("open"); sfxWhoosh(); markGateDone(); });
+          smLater(alive, 750, () => { smDoorView(door); wrap.classList.add("open"); sfxWhoosh(); markGateDone();
+            const bgEl = $("smPalaceBg"); if(bgEl) bgEl.classList.add("sm-dim"); });   // (the lake round the gate steps back: the opening is the brightest place)
           // he runs on into the portal (the running sprite, shrinking and fading into the light) - in place of the CSS step-in
           if(!rm) smLater(alive, 750 + 850, () => smRunAs(sw, [
             { translate:"557px -341px", scale:SM_GATE_S, opacity:1 }, { translate:"558px -346px", scale:SM_GATE_S * .9, opacity:1, offset:.5 },
@@ -5863,7 +5886,7 @@ function mountSlideNow(idx){
   $("stage").classList.toggle("sm-palace", isPalace);
   $("stage").classList.toggle("sm-noheader", slide.header === false);
   document.body.classList.toggle("sm-palace-page", isPalace);
-  let _bg = $("smPalaceBg");
+  let _bg = $("smPalaceBg"); if(_bg) _bg.classList.remove("sm-dim");
   if(isPalace && !_bg){ _bg = document.createElement("div"); _bg.id = "smPalaceBg"; _bg.className = "sm-palace-bg"; _bg.innerHTML = smPalaceBG(); $("stage").insertBefore(_bg, $("stage").firstChild); pcPaint(_bg.querySelector(".pc-hall")); }
   else if(!isPalace && _bg) _bg.remove();
   let mountHost = $("slideHost");
