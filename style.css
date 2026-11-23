@@ -3508,10 +3508,10 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .sm-doorwrap.staged.open.cont .sm-door-sw{animation:none;}   /* (the run takes her through the gate) */
 
 /* [treasure hall: the new chest, the treasure, Swiftie's sprite] (user 2026-11-23) - world px inside .tr-world */
-.tr-world .tr-chest2{position:absolute;left:548px;top:207px;width:236px;height:203px;z-index:2;cursor:pointer;opacity:0;scale:.82;transform-origin:50% 100%;
+.tr-world .tr-chest2{position:absolute;left:580px;top:238px;width:172px;height:148px;z-index:2;cursor:pointer;opacity:0;scale:.82;transform-origin:50% 100%;
   transition:opacity .5s,scale .6s cubic-bezier(.3,1.6,.5,1);}
 .tr-world .tr-chest2 > img{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;}
-.tr-world .tr-chest2 .tr-glow{position:absolute;left:50%;top:40%;width:420px;height:300px;margin:-150px 0 0 -210px;border-radius:50%;pointer-events:none;opacity:0;
+.tr-world .tr-chest2 .tr-glow{position:absolute;left:50%;top:40%;width:320px;height:230px;margin:-115px 0 0 -160px;border-radius:50%;pointer-events:none;opacity:0;
   background:radial-gradient(ellipse,rgba(255,240,170,.85),rgba(255,200,80,.35) 40%,rgba(255,200,80,0) 70%);transition:opacity .6s;}
 .tr-world .tr-chest2 .trc-burst{left:-60%;top:-150%;width:220%;height:auto;opacity:0;transform-origin:50% 85%;}
 .sm-pal-scene.tr-chest-in .tr-chest2{opacity:1;scale:1;animation:trBreathe 1.6s ease-in-out .6s infinite;}
@@ -3528,7 +3528,8 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .tr-world .tr-twk{position:absolute;width:44px;height:44px;background:url(assets/Treasure/fx_twinkle_gold.webp) 0 0/231px 44px no-repeat;opacity:0;
   animation:trTwk 3.2s steps(1) infinite;}
 @keyframes trTwk{0%{opacity:1;background-position:0 0;}8%{background-position:-46.75px 0;}16%{background-position:-93.5px 0;}24%{background-position:-140.25px 0;}32%{background-position:-187px 0;}40%,100%{opacity:0;}}
-.tr-world .tr-sw{position:absolute;display:none;background-repeat:no-repeat;z-index:4;pointer-events:none;}
+.tr-world .tr-sw{position:absolute;display:none;z-index:4;pointer-events:none;transition:opacity .45s;}
+.tr-world .tr-swshadow{transition:opacity .45s;}
 .tr-world .tr-swb{z-index:4;left:356px;top:390px;height:250px;}
 .tr-world .tr-swshadow{left:452px;top:604px;z-index:3;}
 @media (prefers-reduced-motion:reduce){ .sm-pal-scene.tr-chest-in .tr-chest2{animation:none;} .tr-world .tr-twk{animation:none;} }
