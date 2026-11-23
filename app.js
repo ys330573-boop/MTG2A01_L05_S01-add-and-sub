@@ -4796,7 +4796,7 @@ const PR = {
   K:1.119,                                   // carpet half-width per px below the vanishing point (measured on pr_far_arch)
   FLOOR:400, A:396,                          // the carpet shows from the arch's foot down; distance t = A / (y - VY), in tiles
   T_SW:1.1, HS:270, LANE:.58,                // Swiftie's distance, her height there, lane offset (share of the carpet half-width)
-  T_DOOR:2.2, DOOR_H:962,                    // where the gate stops, its height at Swiftie's distance (481 px at T_DOOR)
+  T_DOOR:2.2, DOOR_H:1058,                    // where the gate stops, its height at Swiftie's distance (481 px at T_DOOR)
   SPEED:1.75, LEN:15, FAR:8.6                // tiles a second, length of a run (three causeway tiles: it ends on the pages' picture), the farthest distance drawn
 };
 const PR_DIR = "assets/Runner/";
@@ -4819,7 +4819,7 @@ const PR_PLANS = [
    { p:10.4, k:"chest", lane:1 }, { p:11.4, k:"coins", lane:0 }, { p:12.8, k:"cushions", lane:-1 }]
 ];
 // sizes at Swiftie's distance (px wide; ar = height / width): they stand on the floor
-const PR_OBJ = { carpet:{ f:"ob_rolled_carpet", w:760, ar:260 / 600 }, beam:{ f:"ob_low_beam", w:720, ar:320 / 900 },
+const PR_OBJ = { carpet:{ f:"ob_rolled_carpet", w:680, ar:260 / 600 }, beam:{ f:"ob_low_beam", w:660, ar:320 / 900 },
   chest:{ f:"ob_chest", w:210, ar:272 / 336 }, cushions:{ f:"ob_cushions", w:236, ar:224 / 416 } };
 const _prImg = {};
 function prImg(f){ if(!_prImg[f]){ const i = new Image(); i.decoding = "async"; i.src = /\//.test(f) ? f : PR_DIR + f + ".webp"; _prImg[f] = i; } return _prImg[f]; }
@@ -4838,7 +4838,7 @@ function prPreload(){ [].concat(Object.values(PR_SPR).map(x => x.f), Object.valu
    clouds, birds and twinkles go by one shared clock (lkNow), so the pages and the runner show the same sky. */
 const LK_DIR = "assets/LakeRun/";
 const LK = {
-  PW:1.25,                       // the causeway's half-width (carpet half-widths: Swiftie's lanes are at ±PR.LANE)
+  PW:.86,                        // the causeway's half-width (carpet half-widths: Swiftie's lanes are at ±PR.LANE); a gate spans it wall to wall (user 2026-11-23)
   PT:5, WT:2.5,                  // track length of one causeway tile (two slabs) and of one water tile (also across)
   PAR_H:1 / 6, PAR_T:.5,         // the parapet's height and the track length of one parapet tile (three arches)
   FAR:30, NEAR:.42, PROP_FAR:15,             // the farthest water / parapet drawn, nearest parapet, the farthest pavilion
@@ -5267,14 +5267,16 @@ function smRunner(o){
     // everything on the track, far to near, with Swiftie in her place
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
-    const dT = PR.T_SW + P_DOOR - s; if(dT <= PR.FAR && !o.finale) list.push({ door:true, t:dT, im:doorImg });
+    // (user 2026-11-23) the next gate stands far down the causeway from the start of the run, small, and comes closer
+    const dT = PR.T_SW + P_DOOR - s; if(dT <= LK.FAR && !o.finale) list.push({ door:true, t:dT, im:doorImg, far:true });
     if(fromImg){ const tF = PR.T_DOOR - s; if(tF > .3) list.push({ door:true, t:tF, im:fromImg, near:true }); }
     list.push({ me:true, t:me - .001 });
     list.sort((a, b) => b.t - a.t);
     list.forEach(e => {
       const t = e.t, y = yAt(t), f = PR.T_SW / t;
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
-      if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));   // (the gate just passed, as the camera goes through it)
+      if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));
+      else if(e.far) ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 6));   // (the gate just passed, as the camera goes through it)
       if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600, x = xAt(0, t) - w / 2, a = ctx.globalAlpha;   // (its shadow and reflection, as on the gate page)
         ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y - h * .01, w * .46, h * .04, 0, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 1, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
