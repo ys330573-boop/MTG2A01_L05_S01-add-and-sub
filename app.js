@@ -304,6 +304,17 @@ function playSfx(id, onEnd){
 let _juiceAC = null;
 function _ac(){ if(!_juiceAC){ try{ _juiceAC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(_juiceAC && _juiceAC.state === "suspended"){ try{ _juiceAC.resume(); }catch(e){} } return _juiceAC; }
+/* (user 2026-11-23) treasure sounds: a coin / gold piece rings (bright metal partials, a quick fade), a gem chimes (glassy),
+   and a burst of treasure is a short cascade of both */
+function sfxCoin(vol){ const c = _ac(); if(!c) return; const t = c.currentTime, f = 2100 + Math.random() * 900, v = vol || .07;
+  [[f, 1, .32], [f * 2.76, .45, .2], [f * 5.4, .22, .12]].forEach(([fr, a, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.value = fr;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * a, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); }); }
+function sfxGem(vol){ const c = _ac(); if(!c) return; const t = c.currentTime, f = 1250 + Math.random() * 700, v = vol || .06;
+  [[f, "triangle", 1, .5], [f * 2, "sine", .4, .35], [f * 3.01, "sine", .18, .25]].forEach(([fr, ty, a, d]) => { const o = c.createOscillator(), g = c.createGain(); o.type = ty; o.frequency.value = fr;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * a, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); }); }
+function sfxTreasure(n){ for(let i = 0; i < n; i++) setTimeout(() => { if(Math.random() < .62) sfxCoin(.045 + Math.random() * .04); else sfxGem(.05 + Math.random() * .03); }, i * 48 + Math.random() * 70); }
 function _tone(freqs, type, dur, vol){ const c = _ac(); if(!c) return; const t0 = c.currentTime;
   freqs.forEach((f, i)=>{ const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
     const t = t0 + i*(dur/freqs.length); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t+0.02);
@@ -5474,6 +5485,8 @@ sprImg(SPR_TURN); sprImg(SPR_RUN); sprImg(SPR_RUN_LEGACY);
    round cheering and says the end line (d.vo) in her bubble */
 const TR_CAM = { s:1.28, fx:666, fy:330, sx:666, sy:360 };   // zoom, the hall point it frames, where that point lands on screen
 const TR_DIR = "assets/Treasure/";
+const TR_METAL = [true, true, true, false, false, false, false, false, true, false, true, true];   // coin, coin, coins, ruby .. diamond, crown, pearls, goblet, bangle
+const trClink = (k, v) => { if(TR_METAL[k]) sfxCoin(v); else sfxGem(v); };
 const TR_SPR = { point:{ f:"sw_point_chest", n:6, cw:331, gut:6, feet:412 }, glide:{ f:"sw_dance_glide", n:8, cw:332, gut:6, feet:410 },
   spin:{ f:"sw_dance_spin", n:8, cw:266, gut:6, feet:411 }, hop:{ f:"sw_dance_hop", n:8, cw:303, gut:6, feet:409 } };   // (each frame centred on her feet)
 const TR_SW = { x:452, feet:612, back:538, h:246 };  // Swiftie in the hall (world px): where she stands, where she dances (behind the treasure), her height
@@ -5530,14 +5543,14 @@ function smTreasure(sc, d, alive, done){
       el.style.cssText = `left:${(ox - sz / 2).toFixed(1)}px;top:${(oy - sz / 2).toFixed(1)}px;width:${sz}px;height:${sz}px;z-index:${Math.round(ly)};` +
         `background-size:${sz * 4}px ${sz * 3}px;background-position:${-(k % 4) * sz}px ${-Math.floor(k / 4) * sz}px`;
       if(i % 4 === 0){ const tw = smEl("i", "tr-twk"); tw.style.animationDelay = (1.4 + Math.random() * 3).toFixed(2) + "s"; el.appendChild(tw); }
-      const it = { el, x:lx, y:ly, sz, rot:rot + 30, vx:0, hop:0, live:false };
+      const it = { el, k, x:lx, y:ly, sz, rot:rot + 30, vx:0, hop:0, live:false };
       const dx = lx - ox, dy = ly - oy, kf = [];
       for(let j = 0; j <= 10; j++){ const u = j / 10, h = 4 * up * u * (1 - u);
         kf.push({ transform:`translate(${(dx * u).toFixed(1)}px,${(dy * u - h).toFixed(1)}px) rotate(${(rot * u).toFixed(0)}deg)`, offset:u * .8 }); }
       kf.push({ transform:`translate(${dx.toFixed(1)}px,${(dy - 16).toFixed(1)}px) rotate(${(rot + 20).toFixed(0)}deg)`, offset:.9 });
       kf.push({ transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${(rot + 30).toFixed(0)}deg)`, offset:1 });
       const a = el.animate(kf, { duration:rm ? 0 : 1200 + Math.random() * 450, delay:rm ? 0 : i * 20, easing:"cubic-bezier(.25,.4,.6,1)", fill:"forwards" });
-      a.onfinish = () => { if(!alive()) return; a.cancel(); it.live = true; place(it); if(!rm && Math.random() < .25) sfxPop(3 + Math.floor(Math.random() * 6)); };
+      a.onfinish = () => { if(!alive()) return; a.cancel(); it.live = true; place(it); if(!rm && Math.random() < .3) trClink(k, .035 + Math.random() * .03); };   // (it lands: clink)
       items.push(it);
     }
   };
@@ -5549,26 +5562,35 @@ function smTreasure(sc, d, alive, done){
     stopNudge(); bursts++;
     if(!opened){
       opened = true; sc.classList.add("tr-open-chest"); _tone([196, 147], "triangle", .16, .1); sfxSparkle();
-      smLater(alive, T(250), () => { sc.classList.add("tr-burst"); spill(30); confettiCannon(); burstStars(); setSwMood("celebrate");
+      smLater(alive, T(250), () => { sc.classList.add("tr-burst"); spill(30); sfxTreasure(16); confettiCannon(); burstStars(); setSwMood("celebrate");
         trickle = 22; });                                   // and it keeps coming for a while
       // the camera eases back, slowly, with a soft bounce, to the whole floor; Swiftie dances
       smLater(alive, T(900), () => camTo(WIDE, 2.6, "back.out(1.25)"));
       smLater(alive, T(700), () => { if(swb) swb.style.opacity = "0"; sw.style.opacity = "1"; if(shadow) shadow.style.opacity = "1"; dancing = true; const dl = () => play(DANCE, 100, dl); dl(); });
       smLater(alive, T(1600), () => { if(doneOnce) return; doneOnce = true; smPlay(d.vo, [], () => { if(alive()) done(); }); });
     } else {                                                 // every tap after: another burst
-      chest.animate([{ scale:1 }, { scale:1.07, offset:.4 }, { scale:1 }], { duration:T(300) }); sfxSparkle(); spill(16); trickle = Math.max(trickle, 6);
+      chest.animate([{ scale:1 }, { scale:1.07, offset:.4 }, { scale:1 }], { duration:T(300) }); sfxSparkle(); sfxTreasure(9); spill(16); trickle = Math.max(trickle, 6);
       const b = sc.querySelector(".trc-burst"); if(b && !rm) b.animate([{ opacity:0, scale:.6 }, { opacity:.95, scale:1.05, offset:.3 }, { opacity:0, scale:1.3 }], { duration:900 });
     }
   };
   // one clock for her frames, her steps across the floor, the trickle and the treasure she pushes about
-  let tAll = 0, tTrk = 0, dancT = 0, kickGap = 0;
+  let tAll = 0, tTrk = 0, dancT = 0, kickGap = 0; const wd = { tx:0, ty:0, vx:0, vy:0, left:0, rest:0 };
   const tick = (now) => {
     if(!alive() || !sc.isConnected) return;
     const dt = Math.min(50, last ? now - last : 16); last = now; tAll += dt;
     if(list){ acc += dt; while(acc >= cur){ acc -= cur; li++; if(li >= list.length){ if(loopEnd){ const f = loopEnd; loopEnd = null; f(); } else li = list.length - 1; } } frame(list[li][0], list[li][1]); }
-    if(dancing){ swFeet += (TR_SW.back - swFeet) * (1 - Math.exp(-dt / (rm ? 1 : 420))); }   // (user 2026-11-23: behind the treasure)
-    if(dancing && !rm){ dancT += dt;                         // she dances from side to side across the floor
-      const nx = 666 + Math.sin(dancT / 1900 - 1.15) * 300; const vx = nx - swX; swX = nx;
+    /* (user 2026-11-23) she wanders about the floor as she dances - anywhere, left / right and a little forward / back,
+       now and then stopping to dance on the spot - mostly behind the treasure (it is drawn in front of her or behind
+       her by where each piece lies) */
+    if(dancing && rm){ swFeet = TR_SW.back; }
+    if(dancing && !rm){ dancT += dt;
+      if(!wd.tx || wd.left <= 0 || (Math.hypot(wd.tx - swX, (wd.ty - swFeet) * 2.5) < 10 && (wd.rest -= dt) <= 0)){
+        wd.tx = 330 + Math.random() * 670; wd.ty = TR_SW.back - 6 + Math.random() * 46;
+        wd.left = 2600 + Math.random() * 2400; wd.rest = Math.random() < .35 ? 600 + Math.random() * 900 : 0; }
+      wd.left -= dt;
+      const ex = wd.tx - swX, ey = wd.ty - swFeet, dist = Math.hypot(ex, ey * 2.5) || 1, sp = Math.min(115, dist * 1.6);
+      wd.vx += (ex / dist * sp - wd.vx) * (1 - Math.exp(-dt / 320)); wd.vy += ((ey * 2.5) / dist * sp / 2.5 - wd.vy) * (1 - Math.exp(-dt / 320));
+      swX += wd.vx * dt / 1000; swFeet = Math.max(TR_SW.back - 8, Math.min(TR_SW.back + 44, swFeet + wd.vy * dt / 1000));
       kickGap -= dt;
       items.forEach(it => { if(!it.live) return; it.cool = Math.max(0, (it.cool || 0) - dt); if(it.cool > 0 || kickGap > 0) return;
         const dx = it.x - swX, dy = it.y - swFeet;
@@ -5576,7 +5598,7 @@ function smTreasure(sc, d, alive, done){
           const dir = Math.abs(dx) > 6 ? Math.sign(dx) : (Math.random() < .5 ? -1 : 1);
           it.vx = dir * (3 + Math.random() * 3.5); it.vy = (Math.random() < .5 ? -1 : 1) * (.8 + Math.random() * 1.8);
           it.hop = 12 + Math.random() * 10; it.cool = 1100 + Math.random() * 600; kickGap = 70;   // (one piece at a time)
-          if(Math.random() < .35) sfxPop(4 + Math.floor(Math.random() * 5)); } }); }
+          trClink(it.k, .05 + Math.random() * .03); } }); }   // (her foot hits it: it rings / chimes)
     if(trickle > 0){ tTrk += dt; if(tTrk > 170){ tTrk = 0; trickle--; spill(2); } }
     items.forEach(it => { if(!it.live || (Math.abs(it.vx) < .05 && Math.abs(it.vy || 0) < .05 && it.hop < .3)) return;
       const f = Math.pow(.91, dt / 16);
@@ -5599,13 +5621,12 @@ function smTreasure(sc, d, alive, done){
     camTo(STEPS, 1.6, "power2.inOut");
     if(swb && !rm) swb.animate([{ translate:"0 0", scale:1 }, { translate:"0 -6px", scale:.97 }], { duration:1500, easing:"ease-in-out", fill:"forwards" });
     smLater(alive, T(450), () => { sc.classList.add("tr-open"); sfxWhoosh(); });
-    smLater(alive, T(1500), () => { sc.classList.add("tr-chest-in"); sfxSparkle(); });
+    smLater(alive, T(1500), () => { sc.classList.add("tr-chest-in"); });   // (quiet: its sounds come when the child taps it)
     // 2 · she turns round and points at the chest; then the camera goes in close on the chest and a hand shows the tap
     smLater(alive, T(2100), () => { if(opened) return;
       if(swb) swb.style.opacity = "0";
       const pt = () => play([[TR_SPR.point, 4], [TR_SPR.point, 5]], 300, pt); play([].concat(seq(TR_SPR.spin, 4, 7), seq(TR_SPR.point, 0, 5)), 110, pt); });
-    smLater(alive, T(3400), () => { if(opened) return; sw.style.opacity = "0"; if(shadow) shadow.style.opacity = "0";
-      camTo(CHEST, 1.3, "power2.inOut", () => { if(!opened) smRevealHand(chest); }); });
+    smLater(alive, T(3400), () => { if(opened) return; camTo(CHEST, 1.3, "power2.inOut", () => { if(!opened) smRevealHand(chest); }); });   // (she stays where she is)
     smLater(alive, T(12000), () => { if(!opened){ chest.classList.add("tr-shake"); smLater(alive, T(380), open); } });   // (nobody tapped: it opens by itself)
   });
 }
