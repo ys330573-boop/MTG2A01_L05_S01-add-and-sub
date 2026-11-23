@@ -5943,23 +5943,20 @@ SlideModules.STORY_FILL = {
         });
       };
       tray.classList.add("sm-gone");
-      if(!rm) smLater(alive, 380, () => blanks.forEach((b, i) => b.animate([{ scale:1 }, { scale:1.28, offset:.45 }, { scale:1 }],
-        { duration:620, delay:i * 140, easing:"ease-in-out" })));
-      // (user 2026-11-23) then the answer - the number sentence and the story - zooms up to fill the screen, stays a moment, goes back
+      // (user 2026-11-23) then just the text - the number sentence and the story - zooms a little into the middle of the screen
+      /* (user 2026-11-23) the card stays where it is: only its text grows a little (the number sentence and the story,
+         each about its own middle), Swiftie walks off the screen to the left, then the scroll goes into the gate as before */
       const zoomUp = () => {
         if(!alive()) return;
-        const st = $("stage").querySelector(".stage-inner").getBoundingClientRect(), pr = parch.getBoundingClientRect();
-        const a = eqc.getBoundingClientRect(), b = story.getBoundingClientRect();
-        const ux0 = Math.min(a.left, b.left), uy0 = Math.min(a.top, b.top), ux1 = Math.max(a.right, b.right), uy1 = Math.max(a.bottom, b.bottom);
-        const anc = pr.width / (parch.offsetWidth || pr.width), k = Math.min(st.width * .94 / (ux1 - ux0), st.height * .88 / (uy1 - uy0));
-        const ux = (ux0 + ux1) / 2, uy = (uy0 + uy1) / 2, sx = st.left + st.width / 2, sy = st.top + st.height / 2;
-        parch.style.transformOrigin = `${((ux - pr.left) / anc).toFixed(1)}px ${((uy - pr.top) / anc).toFixed(1)}px`;
-        const tf = `translate(${((sx - ux) / anc).toFixed(1)}px,${((sy - uy) / anc).toFixed(1)}px) scale(${k.toFixed(3)})`;
-        const z = parch.animate([{ transform:"none" }, { transform:tf, offset:.3 }, { transform:tf, offset:.78 }, { transform:"none" }],
-          { duration:2300, easing:"cubic-bezier(.45,0,.25,1)" });
-        z.onfinish = () => { parch.style.transformOrigin = ""; goOn(); };
+        const bud = wrap.querySelector(".sm-door-buddy");
+        if(bud) bud.animate([{ translate:"0 0", opacity:1 }, { translate:"-520px 0", opacity:0 }], { duration:900, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" });
+        const pr = parch.getBoundingClientRect(), wide = Math.max(1, ...sents.map(x => { const rg = document.createRange(); rg.selectNodeContents(x); return rg.getBoundingClientRect().width; }));
+        const k = Math.max(1, Math.min(1.18, pr.width * .9 / wide));
+        const grow = (el, kk) => el.animate([{ scale:1 }, { scale:kk, offset:.25 }, { scale:kk, offset:.8 }, { scale:1 }], { duration:2400, easing:"cubic-bezier(.4,0,.3,1)" });
+        grow(eqc, 1.12); const z = grow(story, k);
+        z.onfinish = () => goOn();
       };
-      smLater(alive, rm ? 300 : 380 + 620 + (blanks.length - 1) * 140 + 200, rm ? goOn : zoomUp);
+      smLater(alive, rm ? 300 : 450, rm ? goOn : zoomUp);
     };
     const place = (b, tile) => {
       b._val = tile._v; b.textContent = tile._v; b.classList.add("filled", "pop"); b.classList.remove("active", "ask");
@@ -6012,7 +6009,28 @@ SlideModules.STORY_FILL = {
       return cues;
     };
     setSwMood("point");
-    smSteps([stageIn, 250], alive, endIntro);
+    // (user 2026-11-23) one by one: the number sentence, line 1, line 2, line 3, then the number cards pop up one after another
+    const rvEls = [eqc].concat(sents, [tray], tiles); rvEls.forEach(e => e.classList.add("sm-rv"));
+    const revealAll = (next) => {
+      if(ff || rm){ rvEls.forEach(e => e.classList.add("in")); next(); return; }
+      let t = 0; const at = (el, ms, kind) => { smLater(alive, ms, () => { el.classList.add("in", kind); if(kind === "pop") sfxPop(5); }); };
+      at(eqc, t, "pop"); t += 520;
+      sents.forEach(x => { at(x, t, "up"); t += 460; });
+      t += 60; at(tray, t, "up"); t += 260; tiles.forEach(x => { at(x, t, "pop"); t += 220; });
+      smLater(alive, t + 280, next);
+    };
+    smSteps([stageIn, 150, revealAll], alive, endIntro);
+    // (user 2026-11-23) left alone: the number cards pulse (now and then) to show where to tap
+    let quiet = 0, lastT = performance.now();
+    const poke = () => { quiet = 0; tiles.forEach(t => t.classList.remove("idle")); };
+    wrap.addEventListener("pointerdown", poke, true);
+    const idleIv = setInterval(() => {
+      if(!alive() || !wrap.isConnected){ clearInterval(idleIv); return; }
+      const now = performance.now(), dt = now - lastT; lastT = now;
+      if(window.__gamePaused || staging || state.locked || isPlaying || !tiles.some(t => t.classList.contains("in"))) return;
+      quiet += dt;
+      if(quiet >= 7000){ quiet = 0; tiles.forEach((t, i) => { if(t.classList.contains("used")) return; t.classList.remove("idle"); void t.offsetWidth; t.style.animationDelay = (i * .15) + "s"; t.classList.add("idle"); }); }
+    }, 200);
   }
 };
 
