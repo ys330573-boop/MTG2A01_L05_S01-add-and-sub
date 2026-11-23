@@ -3021,13 +3021,13 @@ img.sm-bird{width:42px;height:42px;object-fit:contain;display:inline-block;font-
    when the gate opens, walks up the carpet into it, getting smaller with the distance. */
 .sm-doorwrap.staged .sm-door-side{width:1333px;height:750px;padding:0;display:block;pointer-events:none;}
 .sm-doorwrap.staged .sm-ribbon{position:absolute;left:154px;top:158px;margin:0;}
-.sm-doorwrap.staged .sm-door2{position:absolute;left:595.55px;top:196.5px;transform-origin:0 0;scale:.473;}
+.sm-doorwrap.staged .sm-door2{position:absolute;left:591.8px;top:calc(196.5px + (1 - var(--db)) * 203.39px);transform-origin:0 0;scale:.498 .473;}
 .sm-doorwrap.staged .sm-door-sw{left:52px;top:574px;bottom:auto;height:156px;transform-origin:50% 100%;}
 @media (prefers-reduced-motion: reduce){ .sm-doorwrap.staged.open .sm-door-sw{animation:none;opacity:0;} }
 /* [cinematic] the camera layer (app.js smCam): the far gate and Swiftie, moving with the hall painting */
 .sm-cam{position:absolute;width:1333px;height:750px;pointer-events:none;}
 .sm-doorwrap.staged .sm-cam{left:0;top:0;}
-.sm-cam > .sm-door2{position:absolute;left:595.55px;top:196.5px;transform-origin:0 0;scale:.473;}   /* at the end of the new hall's carpet */
+.sm-cam > .sm-door2{position:absolute;left:591.8px;top:calc(196.5px + (1 - var(--db)) * 203.39px);transform-origin:0 0;scale:.498 .473;}   /* at the end of the new hall's carpet */
 /* Swiftie at the gate's threshold (where the walk up the carpet ends) */
 .sm-doorwrap.atgate .sm-door-sw{translate:557px -341px;scale:.34;}   /* = app.js SM_GATE_S */
 /* the gate opens: he steps on into the portal */

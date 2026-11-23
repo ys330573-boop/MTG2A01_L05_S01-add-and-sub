@@ -4800,6 +4800,9 @@ const PR = {
   SPEED:1.75, LEN:15, FAR:8.6                // tiles a second, length of a run (three causeway tiles: it ends on the pages' picture), the farthest distance drawn
 };
 const PR_DIR = "assets/Runner/";
+// (user 2026-11-23) each gate's picture ends a little above its bottom edge (its base, share of the height): the gate is
+// set down by that much so its pillars stand on the floor, and drawn 5% wider so they stand on the parapets
+const DOOR_DB = { pink:.946, blue:.967, green:.95 }, DOOR_SX = 1.053;
 const PR_SPR = {
   run:   { f:"sw_run_back", cw:270, ch:360, gut:12, n:8 },
   lean_l:{ f:"sw_lean_l",   cw:270, ch:360, gut:12, n:3 }, lean_r:{ f:"sw_lean_r", cw:270, ch:360, gut:12, n:3 },
@@ -5147,6 +5150,7 @@ function smRunner(o){
   });
   const LEN = o.len || PR.LEN, P_DOOR = LEN + PR.T_DOOR - PR.T_SW;
   const fromImg = o.fromDoor ? img(smArt("door_" + o.fromDoor + "_frame_open")) : null;
+  const dbOf = (c) => DOOR_DB[c] || .95;
   let zS = 0, vS = 0, lightA = 0;       // (from a gate: her own place on the track and pace while the camera catches up; the palace's light)
   let s = 0, v = 0, clock = 0, last = performance.now(), phase = "run", phaseT = 0, coins = 0, shake = 0, slow = 0;
   let lane = 0, laneX = 0, act = null, actT = 0, idle = 0, me = PR.T_SW, done = false, fade = o.fadeIn ? 0 : 1, arriveT = -1;
@@ -5209,18 +5213,18 @@ function smRunner(o){
   const inLane = (it) => it.lane == null || it.lane === lane;
   const hit = (it) => {
     if(it.k === "coin"){ if(it.lane === lane){ it.got = true; coins++; sfxPop(4 + coins); fx.push({ k:"spark", t:0, x:0, y:0 }); } return; }
-    const clear = it.k === "beam" ? sliding() : (it.k === "carpet" ? airborne() : (!inLane(it) || airborne()));
-    if(!clear){ setAct("bump"); shake = 260; slow = 900; _tone([190, 140], "triangle", .16, .07); }
+    // (user 2026-11-23: a game for small children - she never bumps; whatever is in her way she clears by herself)
   };
   // left alone (no input for a while), she looks after herself
+  // (user 2026-11-23) always: whatever is in her lane just ahead she jumps over (a low beam: she slides under it); the
+  // child can still move left / right and jump - she never bumps into anything
   const autoDodge = () => {
-    if(idle < 2600 || phase !== "run" || busy()) return;
+    if(phase !== "run") return;
     items.forEach(it => {
-      if(it.done || it.auto || it.k === "coin") return;
-      const ahead = it.p - s; if(ahead < .2 || ahead > .62) return;
-      it.auto = true;
-      if(it.k === "beam") slide(); else if(it.k === "carpet") jump();
-      else if(inLane(it)) go(lane <= 0 ? 1 : -1);
+      if(it.done || it.k === "coin") return;
+      const ahead = it.p - s; if(ahead < .12 || ahead > .6) return;
+      if(it.k === "beam"){ if(!sliding() && !busy()) slide(); return; }
+      if((it.k === "carpet" || inLane(it)) && !busy()) jump();
     });
   };
   const drawMe = () => {
@@ -5268,8 +5272,8 @@ function smRunner(o){
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
     // (user 2026-11-23) the next gate stands far down the causeway from the start of the run, small, and comes closer
-    const dT = PR.T_SW + P_DOOR - s; if(dT <= LK.FAR && !o.finale) list.push({ door:true, t:dT, im:doorImg, far:true });
-    if(fromImg){ const tF = PR.T_DOOR - s; if(tF > .3) list.push({ door:true, t:tF, im:fromImg, near:true }); }
+    const dT = PR.T_SW + P_DOOR - s; if(dT <= LK.FAR && !o.finale) list.push({ door:true, t:dT, im:doorImg, far:true, db:dbOf(o.door) });
+    if(fromImg){ const tF = PR.T_DOOR - s; if(tF > .3) list.push({ door:true, t:tF, im:fromImg, near:true, db:dbOf(o.fromDoor) }); }
     list.push({ me:true, t:me - .001 });
     list.sort((a, b) => b.t - a.t);
     list.forEach(e => {
@@ -5277,11 +5281,11 @@ function smRunner(o){
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
       if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));
       else if(e.far) ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 6));   // (the gate just passed, as the camera goes through it)
-      if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600, x = xAt(0, t) - w / 2, a = ctx.globalAlpha;   // (its shadow and reflection, as on the gate page)
-        ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y - h * .01, w * .46, h * .04, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 1, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
-        ctx.translate(0, 2 * y - 2); ctx.scale(1, -1); ctx.drawImage(doorImg, x, y - h, w, h); ctx.restore(); ctx.globalAlpha = a;
-        ctx.drawImage(doorImg, x, y - h, w, h); } }
+      if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600 * DOOR_SX, x = xAt(0, t) - w / 2, a = ctx.globalAlpha, top = y - h * e.db;   // (its shadow and reflection, as on the gate page)
+        ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y, w * .46, h * .035, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
+        ctx.translate(0, 2 * y); ctx.scale(1, -1); ctx.drawImage(doorImg, x, top, w, h); ctx.restore(); ctx.globalAlpha = a;
+        ctx.drawImage(doorImg, x, top, w, h); } }
       else if(e.me){ ctx.globalAlpha = 1; drawMe(); }
       else {
         const it = e.it;
