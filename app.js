@@ -5768,13 +5768,8 @@ SlideModules.STORY_FILL = {
     // [door layout] while the puzzle panel is open it stands on the right and Swiftie (big) on the left;
     // he comes in with the panel and goes when it rolls up (style.css .sm-door-buddy, shown by .focus)
     // he talks (the lip-moving clip) while a voice-over plays and rests with his beak closed when it is quiet
-    // (user 2026-11-23: no Swiftie beside the word problem - not needed)
-    if(false){ const bud = smEl("img", "sm-door-buddy"); bud.src = SW_PAL.still; bud.alt = ""; bud.draggable = false; wrap.appendChild(bud);
-      let talk = false; const lip = setInterval(() => {
-        if(!alive() || !bud.isConnected){ clearInterval(lip); return; }
-        const on = !!isPlaying && wrap.classList.contains("focus");
-        if(on !== talk){ talk = on; bud.src = on ? SW_PAL.talk : SW_PAL.still; }
-      }, 120); }
+    // (user 2026-11-23) Swiftie stands beside the word problem again - quietly: no voice-over, she does not talk
+    { const bud = smEl("img", "sm-door-buddy"); bud.src = SW_PAL.still; bud.alt = ""; bud.draggable = false; wrap.appendChild(bud); }
     // [cinematic] the gate and Swiftie sit in the camera layer (the ribbon stays put); after the intro Swiftie is already
     // at the gate with the camera in close, else he starts at the near left with the whole hall in view
     const cam = smEl("div", "sm-cam"); left.appendChild(cam); cam.appendChild(door); cam.appendChild(sw);
