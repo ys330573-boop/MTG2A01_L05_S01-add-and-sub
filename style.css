@@ -3029,13 +3029,13 @@ img.sm-bird{width:42px;height:42px;object-fit:contain;display:inline-block;font-
 .sm-doorwrap.staged .sm-cam{left:0;top:0;}
 .sm-cam > .sm-door2{position:absolute;left:591.8px;top:calc(196.5px + (1 - var(--db)) * 203.39px);transform-origin:0 0;scale:.498 .473;}   /* at the end of the new hall's carpet */
 /* Swiftie at the gate's threshold (where the walk up the carpet ends) */
-.sm-doorwrap.atgate .sm-door-sw{translate:557px -341px;scale:.34;}   /* = app.js SM_GATE_S */
+.sm-doorwrap.atgate .sm-door-sw{translate:557px -318.7px;scale:.377;}   /* = app.js SM_GATE_S */
 /* the gate opens: he steps on into the portal */
 .sm-doorwrap.staged.open .sm-door-sw{animation:swIntoGate 1.3s ease-in .85s forwards;}
 @keyframes swIntoGate{
-  0%{translate:557px -341px;scale:.34;rotate:0deg;opacity:1;} 25%{translate:557px -344px;scale:.325;rotate:-2deg;}
-  50%{translate:558px -346px;scale:.305;rotate:2deg;opacity:1;} 75%{translate:558px -349px;scale:.283;rotate:-1deg;opacity:.6;}
-  100%{translate:558px -351px;scale:.262;rotate:0deg;opacity:0;}}
+  0%{translate:557px -318.7px;scale:.377;rotate:0deg;opacity:1;} 25%{translate:557px -322px;scale:.36;rotate:-2deg;}
+  50%{translate:558px -326px;scale:.338;rotate:2deg;opacity:1;} 75%{translate:558px -331px;scale:.314;rotate:-1deg;opacity:.6;}
+  100%{translate:558px -335px;scale:.29;rotate:0deg;opacity:0;}}
 /* the intro: the first gate already stands at the end of the carpet; Swiftie turns to it (mirrored, pointing that way)
    and his back view walks up to it */
 .sm-pal-scene.to-gate .sm-pal-sw{left:80px;scale:-1 1;}
@@ -3505,3 +3505,4 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .sm-tray.sm-gone{opacity:0;scale:.82;pointer-events:none;transition:opacity .35s ease,scale .35s ease;}
 
 /* (user 2026-11-23) the gates 10% larger (same foot, same centre): with the narrower causeway each one spans it wall to wall */
+.sm-doorwrap.staged.open.cont .sm-door-sw{animation:none;}   /* (the run takes her through the gate) */

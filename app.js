@@ -4736,8 +4736,8 @@ const SM_CAM_GATE = { x:-219, y:-176, s:2 };
 const SM_CARPET_X = 557;   // Swiftie on the carpet's middle, just in front of the camera (his translate from the gate scene's resting spot)
 // [depth] how small Swiftie stands at the far gate (style.css .atgate / swIntoGate use the same scale): small enough
 // that his run up the carpet reads as going away from us, even with the camera following him in
-const SM_GATE_S = .34;
-const SM_GATE_FOOT = { cx:667.5, bottom:389, h:156 * SM_GATE_S };   // (the new hall: its carpet runs up the middle)   // Swiftie at the gate's threshold (= the gate slides' .atgate spot)
+const SM_GATE_S = .377;   // (user 2026-11-23: she stands on the floor in front of the gate, a little nearer)
+const SM_GATE_FOOT = { cx:667.5, bottom:411.3, h:156 * SM_GATE_S };   // (the new hall: its carpet runs up the middle)   // Swiftie at the gate's threshold (= the gate slides' .atgate spot)
 // the camera waits this share of a run up the carpet before it follows, so he is seen getting smaller first
 const SM_CAM_HOLD = .3;
 function smCamTf(c){ c = c || { x:0, y:0, s:1 }; return `translate(${c.x}px,${c.y}px) scale(${c.s})`; }
@@ -5161,7 +5161,7 @@ function smRunner(o){
   const cam = Object.assign({}, o.intro ? LK_INTRO : LK_CAM0);
   let P = lkProj(cam), camTl = null, talkImg = null, started = false;
   if(o.intro) phase = "intro";
-  if(o.fromDoor){ phase = "depart"; zS = 2.8; me = zS; }   // (her feet where the gate page shows them, in the open gate)
+  if(o.fromDoor){ phase = "depart"; zS = PR.A / (550 - PR.VY); me = zS; }   // (her feet where the gate page shows them, in the open gate)
   const TURN_CX = [192, 194, 202, 201, 202.5, 204.5];   // each turn pose's figure centre in its 380 px cell
   const front = img(SW_PAL.still), turnSheet = sprImg(SPR_TURN);
   const frontBox = () => { const f = PR.T_SW / me, S = 266.6 * f, x = xAt(0, me), y = yAt(me);
@@ -5236,9 +5236,9 @@ function smRunner(o){
       else if(phase === "intro" && lkOk(front)){ const b = frontBox(); ctx.drawImage(front, b.x, b.y, b.w, b.h); }
       return; }
     if(phase === "stand" || (phase === "depart" && phaseT < 150)){   // at the gate's foot: the gate page's own Swiftie (sw_back), in the very same box
-      if(ok(swBack)){ const h = 137.9, w = h * .75; ctx.drawImage(swBack, 669.1 - w / 2, 503 - h, w, h); } return; }
+      if(ok(swBack)){ const h = 153, w = h * .75; ctx.drawImage(swBack, 669.1 - w / 2, 560.9 - h, w, h); } return; }
     let spec = PR_SPR.run, i = Math.floor(clock / 85) % 8, rise = 0;
-    if(phase === "depart"){ const k = 1 + .27 * Math.max(0, 1 - (phaseT - 150) / 500), h2 = hs * k, w2 = h2 * .75;
+    if(phase === "depart"){ const k = 1, h2 = hs * k, w2 = h2 * .75;
       ctx.fillStyle = "rgba(40,10,30,.28)"; ctx.beginPath(); ctx.ellipse(x, y0 + 2, w2 * .32, w2 * .08, 0, 0, Math.PI * 2); ctx.fill();
       cell(spec, i, x - w2 / 2, y0 - h2 * .9375 - Math.abs(Math.sin(clock / 85 * Math.PI / 2)) * 4 * f, w2, h2); return; }
     if(act === "jump"){ spec = PR_SPR.jump; i = Math.min(4, Math.floor(actT / 120)); rise = Math.sin(Math.min(1, actT / 600) * Math.PI) * 150 * f; }
@@ -5369,7 +5369,7 @@ function smRunner(o){
       if(phaseT > 450 && arriveT < 0){ arriveT = 0; if(o.onArrive) o.onArrive(); }
     } else if(phase === "approach"){   // the corridor stops; she runs on up to the gate
       phaseT += dt; const u = Math.min(1, phaseT / 900), e = 1 - Math.pow(1 - u, 2);
-      me = PR.T_SW + (PR.T_DOOR - .02 - PR.T_SW) * e;
+      me = PR.T_SW + (PR.A / (550 - PR.VY) - PR.T_SW) * e;   // (to her spot on the floor in front of the gate)
       if(u >= 1){ phase = "stand"; phaseT = 0; }
     } else if(phase === "stand"){
       phaseT += dt;
@@ -5743,7 +5743,7 @@ SlideModules.STORY_FILL = {
       const walkUp = (fn) => {
         if(arrived){ wait(350, fn); return; }
         if(runner){ const go = () => { if(alive()) wait(350, fn); }; if(runnerIn) go(); else runnerWait = go; return; }
-        const ms = ff ? 0 : 3400, a = sw.animate(smWalkKf(557, -341, SM_GATE_S, 7, SM_CARPET_X, 12), { duration:ms, easing:"cubic-bezier(.3,0,.7,1)", fill:"forwards" });
+        const ms = ff ? 0 : 3400, a = sw.animate(smWalkKf(557, -318.7, SM_GATE_S, 7, SM_CARPET_X, 12), { duration:ms, easing:"cubic-bezier(.3,0,.7,1)", fill:"forwards" });
         cur = [a];
         a.onfinish = () => { cur = null; wrap.classList.add("atgate"); a.cancel(); smCam(cam, SM_CHASE_END, 0, null, 0, true); if(alive()) fn(); };
       };
@@ -5801,13 +5801,13 @@ SlideModules.STORY_FILL = {
              from this very picture: the next page's runner begins with this gate standing open where it stands and Swiftie
              at its foot; she runs through it and the camera runs after her, through the gate and on (smRunner fromDoor;
              after the last gate the run goes on to the palace). Its "gate passed" line plays as she runs. */
-          if(!rm){ smLater(alive, 750 + 1400, () => {
+          if(!rm){ wrap.classList.add("cont"); smLater(alive, 750 + 1400, () => {
             if(!alive()) return; const nx = CARD.slides[state.idx + 1];
             window.__palFrom = nx ? { id:nx.id, door:d.door, pass:d.pass_vo || null } : null;
             window.__palThrough = nx && nx.layout === "palace" ? nx.id : null; completeSlide(!revealedAny); }); return; }
           if(!rm) smLater(alive, 750 + 850, () => smRunAs(sw, [
-            { translate:"557px -341px", scale:SM_GATE_S, opacity:1 }, { translate:"558px -346px", scale:SM_GATE_S * .9, opacity:1, offset:.5 },
-            { translate:"558px -349px", scale:SM_GATE_S * .83, opacity:.6, offset:.75 }, { translate:"558px -351px", scale:SM_GATE_S * .77, opacity:0 }], 1300, "ease-in"));
+            { translate:"557px -318.7px", scale:SM_GATE_S, opacity:1 }, { translate:"558px -326px", scale:SM_GATE_S * .9, opacity:1, offset:.5 },
+            { translate:"558px -331px", scale:SM_GATE_S * .83, opacity:.6, offset:.75 }, { translate:"558px -335px", scale:SM_GATE_S * .77, opacity:0 }], 1300, "ease-in"));
           smLater(alive, 1300, sfxSparkle);
           // [gate to gate] Swiftie has stepped into the portal: the camera never pulls back. It eases on towards the portal
           // while the "gate passed" line plays, then flies through it after him into the next hall (smThroughPortal).
