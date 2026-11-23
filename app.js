@@ -4928,8 +4928,8 @@ function lkGround(ctx, s, clock, kpx, cam, o){
   // the hills and the palace, standing on the horizon
   if(o.far !== false && lkOk(im.hills)){ const w = LK.HILL_W, h = w * im.hills.naturalHeight / im.hills.naturalWidth;
     ctx.drawImage(im.hills, P.cx - w / 2, hz - h * LK_BASE.hills, w, h); }
-  if(o.far !== false && lkOk(im.palace)){ const w = LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
-    ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4, w, h); }
+  if(o.far !== false && lkOk(im.palace)){ const w = cam.palW || LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
+    ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4 + (cam.palDy || 0), w, h); }
   // the lake, row by row (the water tile in perspective, scrolling with her)
   if(floor){ const pats = M.pats.get(ctx) || M.water.map(L => ctx.createPattern(L, "repeat")); M.pats.set(ctx, pats);
     for(let y = Math.max(Math.floor(hz), -200), st = 1; y < Y1; y += st){   // (rows of 2 px once a texel is about a pixel: half the work)
@@ -4982,7 +4982,7 @@ function lkGround(ctx, s, clock, kpx, cam, o){
   LK.LO.u.forEach((u, i) => { for(let k = 0; k < span * 2 / LK.LO.sp; k++){ const t = hbMod(LK.LO.ph[i] + k * LK.LO.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR - 3) list.push({ k:"lo", u, t }); } });
   list.sort((a, b) => b.t - a.t).forEach(e => {
     const base = P.y(e.t), x = P.x(e.u, e.t), a = Math.max(0, Math.min(1, (LK.PROP_FAR - (e.k === "lo" ? 3 : 0) - e.t) / 3.5));
-    if(base < hz) return;
+    if(base < hz + (cam.palDy ? cam.palDy + 4 : 0)) return;   // (behind a nearer palace: hidden)
     ctx.globalAlpha = a;
     if(e.k === "ch" && lkOk(im.chhatri)){ const h = LK.CH.h * KA / e.t, w = h * im.chhatri.naturalWidth / im.chhatri.naturalHeight;
       if(R) ctx.drawImage(R.chhatri, x - w / 2, base - h * (1 - LK_BASE.chhatri), w, h);
@@ -5093,8 +5093,9 @@ function lkGLDraw(R, s, cam, m){
   const rect = (key, c, w, top) => { const t = R.texOf(key, c, false, true); if(!t) return; const h = w * hbH(c) / hbW(c), x0 = P.cx - w / 2, y0 = top(h), k = n / 6;
     put(x0, y0, 1, 0, 0); put(x0 + w, y0, 1, 1, 0); put(x0, y0 + h, 1, 0, 1); put(x0 + w, y0 + h, 1, 1, 1); quads.push([t, k, 1]); };
   // the hills and the palace on the horizon (when the runner's sky canvas leaves them to the GPU)
+  const palW = cam.palW || LK.PAL_W, palY = 4 + (cam.palDy || 0);
   if(R.far){ if(lkOk(im.hills)) rect("hills", im.hills, LK.HILL_W, (h) => P.hz - h * LK_BASE.hills);
-    if(lkOk(im.palace)) rect("palace", im.palace, LK.PAL_W, (h) => P.hz - h * LK_BASE.palace + 4); }
+    if(lkOk(im.palace) && !cam.palW) rect("palace", im.palace, LK.PAL_W, (h) => P.hz - h * LK_BASE.palace + 4); }
   // the water: far wider than the screen, from under her feet to the horizon
   { const o = Math.floor(s / LK.WT), U = 420, v = (t) => (t + s) / LK.WT - o, k = n / 6;
     wp(-U, 0, T0, -U / LK.WT, v(T0)); wp(U, 0, T0, U / LK.WT, v(T0)); wp(-U, 0, T1, -U / LK.WT, v(T1)); wp(U, 0, T1, U / LK.WT, v(T1));
@@ -5102,7 +5103,7 @@ function lkGLDraw(R, s, cam, m){
   // the reflections of the hills and the palace (screen rectangles under the horizon)
   if(RF){
     rect("rHills", RF.hills, LK.HILL_W, (h) => P.hz - h * (1 - LK_BASE.hills));
-    rect("rPalace", RF.palace, LK.PAL_W, (h) => P.hz + 4 - h * (1 - LK_BASE.palace)); }
+    rect("rPalace", RF.palace, palW, (h) => P.hz + palY - h * (1 - LK_BASE.palace)); }
   // the causeway
   { const o = Math.floor(s / LK.PT), v = (t) => (t + s) / LK.PT - o, k = n / 6;
     wp(-LK.PW, .001, T0, 0, v(T0)); wp(LK.PW, .001, T0, 1, v(T0)); wp(-LK.PW, .001, T1, 0, v(T1)); wp(LK.PW, .001, T1, 1, v(T1));
@@ -5114,6 +5115,7 @@ function lkGLDraw(R, s, cam, m){
     wp(x, LK.PAR_H, T0, u(T0), 0); wp(x, LK.PAR_H, t1, u(t1), 0); wp(x, 0, T0, u(T0), 1); wp(x, 0, t1, u(t1), 1);
     quads.push([tq, k, 1]);
   });
+  if(R.far && cam.palW && lkOk(im.palace)) rect("palace", im.palace, palW, (h) => P.hz + palY - h * LK_BASE.palace);   // (nearer: over the far water and path)
   gl.bindBuffer(gl.ARRAY_BUFFER, R.buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n), gl.DYNAMIC_DRAW);
   gl.activeTexture(gl.TEXTURE0);
   quads.forEach(([t, k, a]) => { if(!t) return; gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(R.uA, a); gl.drawArrays(gl.TRIANGLE_STRIP, k, 4); });
@@ -5139,11 +5141,13 @@ function smRunner(o){
   const doorImg = img(smArt("door_" + o.door + "_closed")), swBack = img(smArt("sw_back"));
   // the track: the plan, coins in rows of four, props along both sides, the gate at the end
   const items = [];
-  (PR_PLANS[(o.plan || 0) % PR_PLANS.length] || []).forEach(it => {
+  (o.items || PR_PLANS[(o.plan || 0) % PR_PLANS.length] || []).forEach(it => {
     if(it.k === "coins") for(let i = 0; i < 4; i++) items.push({ k:"coin", p:it.p + i * .42, lane:it.lane });
     else items.push({ k:it.k, p:it.p, lane:it.lane == null ? null : it.lane });
   });
-  const P_DOOR = PR.LEN + PR.T_DOOR - PR.T_SW;
+  const LEN = o.len || PR.LEN, P_DOOR = LEN + PR.T_DOOR - PR.T_SW;
+  const fromImg = o.fromDoor ? img(smArt("door_" + o.fromDoor + "_frame_open")) : null;
+  let zS = 0, vS = 0, lightA = 0;       // (from a gate: her own place on the track and pace while the camera catches up; the palace's light)
   let s = 0, v = 0, clock = 0, last = performance.now(), phase = "run", phaseT = 0, coins = 0, shake = 0, slow = 0;
   let lane = 0, laneX = 0, act = null, actT = 0, idle = 0, me = PR.T_SW, done = false, fade = o.fadeIn ? 0 : 1, arriveT = -1;
   const fx = [];
@@ -5153,6 +5157,7 @@ function smRunner(o){
   const cam = Object.assign({}, o.intro ? LK_INTRO : LK_CAM0);
   let P = lkProj(cam), camTl = null, talkImg = null, started = false;
   if(o.intro) phase = "intro";
+  if(o.fromDoor){ phase = "depart"; zS = 2.8; me = zS; }   // (her feet where the gate page shows them, in the open gate)
   const TURN_CX = [192, 194, 202, 201, 202.5, 204.5];   // each turn pose's figure centre in its 380 px cell
   const front = img(SW_PAL.still), turnSheet = sprImg(SPR_TURN);
   const frontBox = () => { const f = PR.T_SW / me, S = 266.6 * f, x = xAt(0, me), y = yAt(me);
@@ -5226,9 +5231,12 @@ function smRunner(o){
         if(lkOk(turnSheet)) ctx.drawImage(turnSheet, i * (SPR_TURN.cw + SPR_TURN.gut), 0, SPR_TURN.cw, SPR_TURN.ch, x - TURN_CX[i] * k, y0 - 359 * k, c, c); }
       else if(phase === "intro" && lkOk(front)){ const b = frontBox(); ctx.drawImage(front, b.x, b.y, b.w, b.h); }
       return; }
-    if(phase === "stand"){   // at the gate's foot: the gate page's own Swiftie (sw_back), in the very same box
+    if(phase === "stand" || (phase === "depart" && phaseT < 150)){   // at the gate's foot: the gate page's own Swiftie (sw_back), in the very same box
       if(ok(swBack)){ const h = 137.9, w = h * .75; ctx.drawImage(swBack, 669.1 - w / 2, 503 - h, w, h); } return; }
     let spec = PR_SPR.run, i = Math.floor(clock / 85) % 8, rise = 0;
+    if(phase === "depart"){ const k = 1 + .27 * Math.max(0, 1 - (phaseT - 150) / 500), h2 = hs * k, w2 = h2 * .75;
+      ctx.fillStyle = "rgba(40,10,30,.28)"; ctx.beginPath(); ctx.ellipse(x, y0 + 2, w2 * .32, w2 * .08, 0, 0, Math.PI * 2); ctx.fill();
+      cell(spec, i, x - w2 / 2, y0 - h2 * .9375 - Math.abs(Math.sin(clock / 85 * Math.PI / 2)) * 4 * f, w2, h2); return; }
     if(act === "jump"){ spec = PR_SPR.jump; i = Math.min(4, Math.floor(actT / 120)); rise = Math.sin(Math.min(1, actT / 600) * Math.PI) * 150 * f; }
     else if(act === "slide"){ spec = PR_SPR.slide; i = actT < 90 ? 0 : actT < 180 ? 1 : actT < 700 ? 2 : 3; }
     else if(act === "bump"){ spec = PR_SPR.bump; i = Math.min(3, Math.floor(actT / 110)); }
@@ -5249,6 +5257,8 @@ function smRunner(o){
     prep(sky); prep(ctx);
     // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture):
     // the sky, hills and palace on the bottom canvas, the floor by the GPU, the haze, twinkles, pavilions and lotus on top
+    if(o.finale){ const g = Math.pow(Math.min(1, s / LEN), 1.6) + (phase === "approach" || phase === "light" ? Math.min(1, phaseT / 1400) * .25 : 0);
+      cam.palW = LK.PAL_W * (1 + 1.45 * g); cam.palDy = 150 * g; }
     P = lkProj(cam);
     const lc = lkNow(), gok = glr && glr.ok;
     lkSky(sky, lc, cam); if(!gok) lkGround(sky, s, lc, kpx, cam, { props:false, haze:false, twinkle:false });
@@ -5257,13 +5267,15 @@ function smRunner(o){
     // everything on the track, far to near, with Swiftie in her place
     const list = [];
     items.forEach(it => { if(it.got) return; const t = PR.T_SW + it.p - s; if(t > PR.FAR || t < .32) return; list.push({ it, t }); });
-    const dT = PR.T_SW + P_DOOR - s; if(dT <= PR.FAR) list.push({ door:true, t:dT });
+    const dT = PR.T_SW + P_DOOR - s; if(dT <= PR.FAR && !o.finale) list.push({ door:true, t:dT, im:doorImg });
+    if(fromImg){ const tF = PR.T_DOOR - s; if(tF > .3) list.push({ door:true, t:tF, im:fromImg, near:true }); }
     list.push({ me:true, t:me - .001 });
     list.sort((a, b) => b.t - a.t);
     list.forEach(e => {
       const t = e.t, y = yAt(t), f = PR.T_SW / t;
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
-      if(e.door){ if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600, x = xAt(0, t) - w / 2, a = ctx.globalAlpha;   // (its shadow and reflection, as on the gate page)
+      if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));   // (the gate just passed, as the camera goes through it)
+      if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600, x = xAt(0, t) - w / 2, a = ctx.globalAlpha;   // (its shadow and reflection, as on the gate page)
         ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y - h * .01, w * .46, h * .04, 0, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y - 1, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
         ctx.translate(0, 2 * y - 2); ctx.scale(1, -1); ctx.drawImage(doorImg, x, y - h, w, h); ctx.restore(); ctx.globalAlpha = a;
@@ -5279,6 +5291,11 @@ function smRunner(o){
       }
       ctx.globalAlpha = 1;
     });
+    // the finale: the palace's light pours out over everything
+    if(lightA > 0){ ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const W = cvTop.width, H = cvTop.height, cy = (P.hz - 80) / PR.H * H;
+      const g = ctx.createRadialGradient(W / 2, cy, 10, W / 2, cy, Math.max(W, H) * (.35 + lightA * .6));
+      g.addColorStop(0, `rgba(255,252,236,${Math.min(1, lightA * 1.4)})`); g.addColorStop(.5, `rgba(255,236,180,${lightA})`); g.addColorStop(1, `rgba(255,226,160,${lightA * .85})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     // sparkles (a coin taken) and dust (a landing), at her feet
     fx.forEach(e => { const spec = PR_SPR[e.k], i = Math.floor(e.t / (e.k === "spark" ? 70 : 80)); if(i >= spec.n) return;
       const y0 = yAt(me), x = xAt(laneX * PR.LANE, me), sz = e.k === "spark" ? 170 : 150, h = sz * spec.ch / spec.cw;
@@ -5320,14 +5337,30 @@ function smRunner(o){
     laneX += (lane - laneX) * (1 - Math.exp(-dt / 90));
     fx.forEach(e => { e.t += dt; });
     if(phase === "turn"){ phaseT += dt; if(phaseT >= 6 * 95 + 60){ phase = "run"; phaseT = 0; idle = 0; jump(); } }
+    if(phase === "depart"){   // she runs through the gate; the camera follows and catches up with her
+      phaseT += dt;
+      if(phaseT > 150){ vS += (PR.SPEED - vS) * (1 - Math.exp(-dt / 220)); zS += vS * dt / 1000; }
+      if(phaseT > 380){ const want = Math.max(0, Math.min(PR.SPEED * 2.6, PR.SPEED + 2.4 * (zS - s - PR.T_SW)));
+        v += (want - v) * (1 - Math.exp(-dt / 260)); s += v * dt / 1000; }
+      if(phaseT > 300 && o.passVo && !o._said){ o._said = true; smPlay(o.passVo, [], () => {}); }
+      me = zS - s;
+      if(phaseT > 700 && me <= PR.T_SW + .006){ me = PR.T_SW; phase = "run"; phaseT = 0; idle = 0; }
+    }
     if(phase === "run"){
-      const left = PR.LEN - s, top = PR.SPEED * (slow ? .45 + .55 * (1 - slow / 900) : 1);
+      const left = LEN - s, top = PR.SPEED * (slow ? .45 + .55 * (1 - slow / 900) : 1);
       const target = left < 1.6 ? Math.max(.35, top * Math.sqrt(Math.max(0, left) / 1.6)) : top;
       v += (target - v) * (1 - Math.exp(-dt / (s < .5 ? 380 : 160)));
-      s = Math.min(PR.LEN, s + v * dt / 1000);
+      s = Math.min(LEN, s + v * dt / 1000);
       autoDodge();
       items.forEach(it => { if(!it.done && it.p <= s){ it.done = true; hit(it); } });
-      if(s >= PR.LEN){ phase = "approach"; phaseT = 0; lane = 0; act = null; }
+      if(s >= LEN){ phase = "approach"; phaseT = 0; lane = 0; act = null; }
+    } else if(phase === "approach" && o.finale){   // the last stretch: she runs on up to the palace's gate, its light pours out
+      phaseT += dt; const u = Math.min(1, phaseT / 1400), e = 1 - Math.pow(1 - u, 2);
+      me = PR.T_SW + 1.9 * e; lightA = Math.max(0, (u - .45) / .55) * .85;
+      if(u >= 1){ phase = "light"; phaseT = 0; }
+    } else if(phase === "light"){
+      phaseT += dt; lightA = Math.min(1, .85 + phaseT / 400 * .15);
+      if(phaseT > 450 && arriveT < 0){ arriveT = 0; if(o.onArrive) o.onArrive(); }
     } else if(phase === "approach"){   // the corridor stops; she runs on up to the gate
       phaseT += dt; const u = Math.min(1, phaseT / 900), e = 1 - Math.pow(1 - u, 2);
       me = PR.T_SW + (PR.T_DOOR - .02 - PR.T_SW) * e;
@@ -5336,16 +5369,16 @@ function smRunner(o){
       phaseT += dt;
       if(phaseT > 160 && arriveT < 0){ arriveT = 0; if(o.onArrive) o.onArrive(); }
     }
-    if(arriveT >= 0 && !(o.waitPage && state.idx === idx0)){   // the page under it is ready: dissolve into it
-      arriveT += dt; cv.style.opacity = String(Math.max(0, 1 - arriveT / 450));
-      if(arriveT >= 450){ cleanup(); if(o.onDone) o.onDone(); return; }
+    if(arriveT >= 0 && !(o.waitPage && state.idx === idx0)){   // the page under it is ready: dissolve into it (the palace's light: slower)
+      const DS = o.finale ? 900 : 450; arriveT += dt; cv.style.opacity = String(Math.max(0, 1 - arriveT / DS));
+      if(arriveT >= DS){ cleanup(); if(o.onDone) o.onDone(); return; }
     }
     for(let i = fx.length - 1; i >= 0; i--) if(fx[i].t > 700) fx.splice(i, 1);
     draw();
     requestAnimationFrame(step);
   };
   prPreload();
-  const ready = [img(PR_SPR.run.f), front, turnSheet].concat(Object.values(lkImgs())).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
+  const ready = [img(PR_SPR.run.f), front, turnSheet, swBack].concat(fromImg ? [fromImg] : []).concat(Object.values(lkImgs())).map(i => i.decode ? i.decode().catch(() => {}) : Promise.resolve());
   draw(); Promise.all(ready).then(() => { last = performance.now(); requestAnimationFrame(step); });
   return { cancel:cleanup, start, get coins(){ return coins; } };
 }
@@ -5608,7 +5641,17 @@ SlideModules.PALACE_SCENE = {
       pgGate({ title:PHASE_GATE_TITLE.practice, vo:PHASE_GATE_VO.practice, times:PHASE_GATE_TITLE_AT.practice, onDone:() => { if(!alive()) return; free(); smLater(alive, 350, after); } });
       return;
     }
-    if(d.kind === "treasure"){ smTreasure(sc, d, alive, () => { free(); after(); }); return; }
+    if(d.kind === "treasure"){
+      const fromG = window.__palFrom && window.__palFrom.id === slide.id ? window.__palFrom : null; window.__palFrom = null;
+      const hall = () => smTreasure(sc, d, alive, () => { free(); after(); });
+      const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      // (user 2026-11-23) through the last gate Swiftie runs on to the palace; at its gate a light pours out, and inside is the hall
+      if(fromG && !rm) smRunner({ door:fromG.door, fromDoor:fromG.door, passVo:fromG.pass, finale:true, len:10,
+        items:[{ p:2.4, k:"coins", lane:0 }, { p:5.0, k:"coins", lane:-1 }, { p:7.4, k:"coins", lane:1 }],
+        onArrive:() => {}, onDone:() => { if(alive()) hall(); } });
+      else hall();
+      return;
+    }
     smSteps([500, { id:d.vo }], alive, () => { free(); after(); });
   }
 };
@@ -5670,13 +5713,15 @@ SlideModules.STORY_FILL = {
     // at the gate with the camera in close, else he starts at the near left with the whole hall in view
     const cam = smEl("div", "sm-cam"); left.appendChild(cam); cam.appendChild(door); cam.appendChild(sw);
     const arrived = window.__palArrive === slide.id; window.__palArrive = null;
+    const fromG = window.__palFrom && window.__palFrom.id === slide.id ? window.__palFrom : null; window.__palFrom = null;
     const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), quick = gi > 0;
     // [palace runner] not there yet: she runs the corridor (smRunner, over the page) and the page waits under it already at
     // its gate framing with her at the gate; with reduced motion she walks up the hall instead
     let runner = null, runnerIn = false, runnerWait = null;
     if(!arrived && !rm){
       smCam(cam, null, 0); smCam(cam, SM_CHASE_END, 0, null, 0, true); wrap.classList.add("atgate");
-      runner = smRunner({ door:d.door, plan:gi, onArrive:() => { runnerIn = true; if(runnerWait){ const f = runnerWait; runnerWait = null; f(); } } });
+      runner = smRunner({ door:d.door, plan:gi, fromDoor:fromG && fromG.door, passVo:fromG && fromG.pass,
+        onArrive:() => { runnerIn = true; if(runnerWait){ const f = runnerWait; runnerWait = null; f(); } } });
     } else { smCam(cam, null, 0); if(arrived) smCam(cam, SM_CHASE_END, 0, null, 0, true); }
     if(arrived) wrap.classList.add("atgate");
     let staging = true, ff = rm, cur = null, pend = null;
@@ -5750,9 +5795,15 @@ SlideModules.STORY_FILL = {
         // the scroll is sealed and flies back into the gate → the door opens → portal → Swiftie walks through
         sealAndReturn(() => {
           wrap.classList.add("charge"); sfxSparkle();
-          smLater(alive, 750, () => { smDoorView(door); wrap.classList.add("open"); sfxWhoosh(); markGateDone();
-            const bgEl = $("smPalaceBg"); if(bgEl) bgEl.classList.add("sm-dim"); });   // (the lake round the gate steps back: the opening is the brightest place)
-          // he runs on into the portal (the running sprite, shrinking and fading into the light) - in place of the CSS step-in
+          smLater(alive, 750, () => { smDoorView(door); wrap.classList.add("open"); sfxWhoosh(); markGateDone(); });
+          /* [gate to gate, continuous] (user 2026-11-23 "no zoom in / zoom out") once the leaves are open the next part starts
+             from this very picture: the next page's runner begins with this gate standing open where it stands and Swiftie
+             at its foot; she runs through it and the camera runs after her, through the gate and on (smRunner fromDoor;
+             after the last gate the run goes on to the palace). Its "gate passed" line plays as she runs. */
+          if(!rm){ smLater(alive, 750 + 1400, () => {
+            if(!alive()) return; const nx = CARD.slides[state.idx + 1];
+            window.__palFrom = nx ? { id:nx.id, door:d.door, pass:d.pass_vo || null } : null;
+            window.__palThrough = nx && nx.layout === "palace" ? nx.id : null; completeSlide(!revealedAny); }); return; }
           if(!rm) smLater(alive, 750 + 850, () => smRunAs(sw, [
             { translate:"557px -341px", scale:SM_GATE_S, opacity:1 }, { translate:"558px -346px", scale:SM_GATE_S * .9, opacity:1, offset:.5 },
             { translate:"558px -349px", scale:SM_GATE_S * .83, opacity:.6, offset:.75 }, { translate:"558px -351px", scale:SM_GATE_S * .77, opacity:0 }], 1300, "ease-in"));
