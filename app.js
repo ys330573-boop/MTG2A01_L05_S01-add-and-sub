@@ -5019,7 +5019,7 @@ function pcPaint(host){
     let last = 0;
     const loop = (now) => {
       if(!host.isConnected) return;
-      const rest = document.hidden || (bg && bg.classList.contains("sm-focus")) || document.querySelector(".stage-inner > .sm-runner");
+      const rest = document.hidden || (bg && bg.classList.contains("sm-focus")) || document.querySelector(".stage-inner > .sm-runner, .tr-world");
       if(!rest && now - last > 40){ last = now; const c = lkNow();   // (25 a second is plenty for drifting clouds)
         sky.ctx.clearRect(0, 0, PR.W, PR.H); lkSky(sky.ctx, c, LK_CAM0);
         tw.ctx.clearRect(0, 0, PR.W, PR.H); lkTwinkle(tw.ctx, 0, c, LK_CAM0); }
@@ -5429,6 +5429,48 @@ const SW_PAL = { talk:"assets/UI/sw_pal_talk.webp", still:"assets/UI/sw_pal_stil
 [SW_PAL.talk, SW_PAL.still].forEach(s => { const i = new Image(); i.src = s; });   // warm the cache before the palace
 sprImg(SPR_TURN); sprImg(SPR_RUN); sprImg(SPR_RUN_LEGACY);
 
+/* [treasure hall] (user 2026-11-23) 1 · arriving: the camera glides up the hall to the steps (GSAP) and the palace's gate
+   opens by itself, light pouring out - 2 · the chest: it stands closed on the top step in that light, breathing, and
+   Swiftie says "देखो! खज़ाना!" (d.look_vo, when it is recorded) - then it bursts open: coins, confetti, Swiftie turns
+   round cheering and says the end line (d.vo) in her bubble */
+const TR_CAM = { s:1.28, fx:666, fy:330, sx:666, sy:360 };   // zoom, the hall point it frames, where that point lands on screen
+function smTreasure(sc, d, alive, done){
+  const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), T = ms => rm ? 0 : ms;
+  const world = sc.querySelector(".tr-world"), swb = sc.querySelector(".tr-swb"), cam = { s:1, tx:0, ty:0 };
+  const setCam = () => { world.style.transform = `translate(${cam.tx.toFixed(2)}px,${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`; };
+  const end = { s:TR_CAM.s, tx:TR_CAM.sx - TR_CAM.fx * TR_CAM.s, ty:TR_CAM.sy - TR_CAM.fy * TR_CAM.s };
+  setCam();
+  const open = () => {                                   // 3 · it bursts open
+    if(!alive()) return;
+    sc.classList.add("tr-burst"); _tone([196, 147], "triangle", .16, .1); sfxSparkle();
+    const tr = sc.querySelector(".sm-treasure");
+    if(tr) for(let i = 0; i < 16; i++){
+      const c = smEl("i", "tr-coin"); tr.appendChild(c);
+      const dir = i % 2 ? 1 : -1, dx = dir * (50 + Math.random() * 130), up = 110 + Math.random() * 80, land = 150 + Math.random() * 30;
+      c.animate([{ transform:"translate(0,0) rotate(0)", opacity:1 }, { transform:`translate(${dx * .5}px,${-up}px) rotate(${dir * 200}deg)`, opacity:1, offset:.45 },
+                 { transform:`translate(${dx}px,${land - 110}px) rotate(${dir * 420}deg)`, opacity:1, offset:.85 },
+                 { transform:`translate(${dx}px,${land - 110}px) rotate(${dir * 420}deg)`, opacity:0 }],
+                { duration:1500 + i * 30, delay:i * 45, easing:"cubic-bezier(.3,.6,.5,1)", fill:"forwards" });
+    }
+    confettiCannon(); burstStars(); setSwMood("celebrate");
+    smLater(alive, T(700), () => { sc.classList.add("tr-talk"); smPlay(d.vo, [], () => { if(alive()) done(); }); });
+  };
+  const look = () => {                                   // 2 · "देखो! खज़ाना!" (once it is recorded), then open
+    if(!alive()) return;
+    const id = d.look_vo, has = id && CARD.assets && CARD.assets.audio && CARD.assets.audio[id];
+    if(has) smPlay(id, [], () => smLater(alive, T(450), open)); else smLater(alive, T(1100), open);
+  };
+  smLater(alive, T(250), () => {
+    // 1 · the camera glides up to the steps; Swiftie takes a few steps towards them; the gate opens
+    if(rm || !window.gsap){ Object.assign(cam, end); setCam(); }
+    else gsap.to(cam, Object.assign({ duration:1.6, ease:"power2.inOut", onUpdate:setCam }, end));
+    if(swb && !rm) swb.animate([{ translate:"0 0", scale:1 }, { translate:"0 -6px", scale:.97 }], { duration:1500, easing:"ease-in-out", fill:"forwards" });
+    smLater(alive, T(450), () => { sc.classList.add("tr-open"); sfxWhoosh(); });
+    smLater(alive, T(1500), () => { sc.classList.add("tr-chest-in"); sfxSparkle(); });
+    smLater(alive, T(2300), look);
+  });
+}
+
 SlideModules.PALACE_SCENE = {
   // STORY BEAT for the "रहस्यमयी महल" adventure (storyboard panels 1 and 7–8): palace backdrop, Swiftie
   // with a speech bubble that matches the VO, आगे after the line. data:{kind:"intro"|"treasure", title?, vo}
@@ -5441,35 +5483,30 @@ SlideModules.PALACE_SCENE = {
     sc.innerHTML =
       (d.title && !intro ? `<div class="sm-ribbon">${smEsc(d.title)}</div>` : "") +
       (d.kind === "treasure"
-        ? `<div class="sm-beam"></div><div class="sm-treasure"><i class="tr-glow"></i>` +
-            `<img class="tr-chest" src="${smArt("prop_treasure_chest")}" alt="" draggable="false">` +
-            [[18, 22], [72, 14], [40, 8], [86, 40], [10, 48], [58, 30]].map(([x, y], i) => `<i class="tr-spk" style="left:${x}%;top:${y}%;animation-delay:${i * .35}s"></i>`).join("") +
-          `</div>`
+        /* [treasure hall] (user 2026-11-23) past the third gate: the palace hall (tr_hall - its gate's opening already lit,
+           the gate's two leaves over it), the chest standing closed on the top step in the light, Swiftie at the foot of
+           the steps (her back to us); everything inside .tr-world, which the camera (GSAP) glides up to the steps */
+        ? `<div class="tr-world">` +
+            `<img class="tr-hall" src="${smArt("tr_hall")}" alt="" draggable="false">` +
+            `<i class="tr-light"></i>` +
+            `<div class="tr-gate"><img class="tr-leaf l" src="${smArt("tr_door_l")}" alt="" draggable="false"><img class="tr-leaf r" src="${smArt("tr_door_r")}" alt="" draggable="false"></div>` +
+            `<div class="sm-treasure"><i class="tr-glow"></i>` +
+              `<img class="tr-chest shut" src="${PR_DIR}ob_chest.webp" alt="" draggable="false">` +
+              `<img class="tr-chest open" src="${smArt("prop_treasure_chest")}" alt="" draggable="false">` +
+              [[18, 22], [72, 14], [40, 8], [86, 40], [10, 48], [58, 30]].map(([x, y], i) => `<i class="tr-spk" style="left:${x}%;top:${y}%;animation-delay:${i * .35}s"></i>`).join("") +
+            `</div>` +
+            `<i class="tr-swshadow"></i><img class="tr-swb" src="${smArt("sw_back")}" alt="" draggable="false">` +
+            `<img class="sm-pal-sw" src="assets/UI/${pose}.webp" alt="">` +
+          `</div><i class="tr-flash"></i>`
         : "") +
       // the intro's Swiftie only marks his spot in the hall (unseen): he appears there turning to the gate (walkToGate)
-      (intro ? `<img class="sm-pal-sw talker" src="${SW_PAL.still}" alt="" style="visibility:hidden">` : `<img class="sm-pal-sw" src="assets/UI/${pose}.webp" alt="">`) +
+      (intro ? `<img class="sm-pal-sw talker" src="${SW_PAL.still}" alt="" style="visibility:hidden">` : d.kind === "treasure" ? "" : `<img class="sm-pal-sw" src="assets/UI/${pose}.webp" alt="">`) +
       (intro ? "" : `<div class="sm-bubble">${smEsc(smText(d.vo))}</div>`);
     host.appendChild(sc);
     /* [repo gate] the intro line is said in the transition screen (the FLN repo's gate, as the phase gates): the hall
        blurs, Swiftie peeks up and says it, then "चलिए, साथ में करें!" - written in word by word as she says it; then the
        gate closes and he turns to the first gate in the hall (no talking close-up any more) */
     const swImg = sc.querySelector(".sm-pal-sw.talker");
-    if(d.kind === "treasure"){
-      sfxSparkle();
-      smLater(alive, 650, () => {                       // the chest lands: coins spill out in an arc, then the confetti
-        _tone([196, 147], "triangle", .16, .1);
-        const tr = sc.querySelector(".sm-treasure");
-        if(tr) for(let i = 0; i < 16; i++){
-          const c = smEl("i", "tr-coin"); tr.appendChild(c);
-          const dir = i % 2 ? 1 : -1, dx = dir * (60 + Math.random() * 150), up = 120 + Math.random() * 90, land = 150 + Math.random() * 30;
-          c.animate([{ transform:"translate(0,0) rotate(0)", opacity:1 }, { transform:`translate(${dx * .5}px,${-up}px) rotate(${dir * 200}deg)`, opacity:1, offset:.45 },
-                     { transform:`translate(${dx}px,${land - 110}px) rotate(${dir * 420}deg)`, opacity:1, offset:.85 },
-                     { transform:`translate(${dx}px,${land - 110}px) rotate(${dir * 420}deg)`, opacity:0 }],
-                    { duration:1500 + i * 30, delay:i * 45, easing:"cubic-bezier(.3,.6,.5,1)", fill:"forwards" });
-        }
-        confettiCannon(); burstStars();
-      });
-    }
     /* [cinematic] the intro leads straight into the first gate: that gate already stands at the end of the carpet; when
        Swiftie has finished his line he turns round and walks up to it while the camera flies in after him, and the gate
        slide carries on from there (no आगे). */
@@ -5571,6 +5608,7 @@ SlideModules.PALACE_SCENE = {
       pgGate({ title:PHASE_GATE_TITLE.practice, vo:PHASE_GATE_VO.practice, times:PHASE_GATE_TITLE_AT.practice, onDone:() => { if(!alive()) return; free(); smLater(alive, 350, after); } });
       return;
     }
+    if(d.kind === "treasure"){ smTreasure(sc, d, alive, () => { free(); after(); }); return; }
     smSteps([500, { id:d.vo }], alive, () => { free(); after(); });
   }
 };

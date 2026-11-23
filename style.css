@@ -3460,3 +3460,43 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 @keyframes drSpk{0%{opacity:0;transform:translate(0,0) scale(.4);}20%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.1);}}
 .sm-palace-bg.sm-dim{filter:brightness(.84) saturate(.9);}
 @media (prefers-reduced-motion:reduce){ .sm-doorwrap.open .sm-door2 .dr-spk{animation:none;} }
+
+/* [treasure hall] (user 2026-11-23) the hall past the third gate: one world layer the camera moves (app.js smTreasure),
+   in it the hall picture (cover: 1701x925 -> 1379x750), the gate's leaves over its lit opening, the chest, Swiftie */
+.sm-pal-scene.treasure .tr-world{position:absolute;left:0;top:0;width:1333px;height:750px;transform-origin:0 0;z-index:1;will-change:transform;}
+.tr-world .tr-hall{position:absolute;left:-23.1px;top:0;width:1379.2px;height:750px;display:block;pointer-events:none;}
+.tr-world .tr-light{position:absolute;left:666px;top:300px;width:620px;height:560px;margin:-280px 0 0 -310px;border-radius:50%;pointer-events:none;opacity:0;
+  background:radial-gradient(closest-side,rgba(255,246,206,.85),rgba(255,214,130,.35) 55%,rgba(255,214,130,0));mix-blend-mode:screen;transition:opacity 1.2s ease .2s;}
+.tr-world .tr-gate{position:absolute;left:491px;top:13px;width:351.1px;height:373.8px;perspective:900px;pointer-events:none;}
+.tr-world .tr-leaf{position:absolute;top:0;height:100%;display:block;transition:transform 1.25s cubic-bezier(.55,.05,.3,1),filter 1.25s,opacity .3s 1.1s;}
+.tr-world .tr-leaf.l{left:0;width:175.1px;transform-origin:0 50%;}
+.tr-world .tr-leaf.r{left:175.1px;width:176px;transform-origin:100% 50%;}
+.sm-pal-scene.tr-open .tr-leaf.l{transform:rotateY(-96deg);filter:brightness(.6);opacity:0;}
+.sm-pal-scene.tr-open .tr-leaf.r{transform:rotateY(96deg);filter:brightness(.6);opacity:0;}
+.sm-pal-scene.tr-open .tr-light{opacity:1;}
+.tr-world .sm-treasure{left:666px;top:182px;bottom:auto;width:260px;height:232px;translate:-50% 0;}
+.tr-world .sm-treasure .tr-chest{animation:none;transition:opacity .25s,scale .25s;}
+.tr-world .sm-treasure .tr-glow,.tr-world .sm-treasure .tr-spk{animation:none;}
+.sm-pal-scene.tr-chest-in .sm-treasure .tr-glow{animation:trGlow 2.4s ease-in-out infinite;}
+.sm-pal-scene.tr-chest-in .sm-treasure .tr-spk{animation:smTwinkle 2.2s ease-in-out .4s infinite;}
+.tr-world .sm-treasure .tr-chest.shut{left:16%;width:68%;opacity:0;scale:.82;transform-origin:50% 100%;transition:opacity .5s,scale .6s cubic-bezier(.3,1.6,.5,1);}
+.tr-world .sm-treasure .tr-chest.open{opacity:0;}
+.tr-world .sm-treasure .tr-glow{opacity:0;transition:opacity .6s;}
+.sm-pal-scene.tr-chest-in .tr-chest.shut{opacity:1;scale:1;animation:trBreathe 1.6s ease-in-out .6s infinite;}
+.sm-pal-scene.tr-burst .tr-chest.shut{opacity:0;animation:none;scale:1.15;}
+.sm-pal-scene.tr-burst .tr-chest.open{opacity:1;}
+@keyframes trBreathe{0%,100%{scale:1;filter:drop-shadow(0 12px 16px rgba(0,0,0,.35)) brightness(1);}50%{scale:1.04;filter:drop-shadow(0 12px 16px rgba(0,0,0,.35)) drop-shadow(0 0 18px rgba(255,214,110,.9)) brightness(1.08);}}
+.sm-pal-scene.treasure .tr-flash{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 42%,rgba(255,252,230,1),rgba(255,226,150,.7) 30%,rgba(255,226,150,0) 62%);}
+.sm-pal-scene.tr-burst .tr-flash{animation:trFlash .9s ease-out forwards;}
+@keyframes trFlash{0%{opacity:0;}18%{opacity:1;}100%{opacity:0;}}
+.tr-world .tr-swb{position:absolute;left:557px;top:388px;height:250px;width:auto;z-index:3;pointer-events:none;transition:opacity .35s;}
+.tr-world .tr-swshadow{position:absolute;left:666px;top:606px;width:150px;height:26px;margin-left:-75px;border-radius:50%;z-index:2;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(80,40,50,.35),rgba(80,40,50,0));transition:opacity .35s;}
+.sm-pal-scene.treasure .tr-world .sm-pal-sw{left:262px;top:300px;bottom:auto;height:320px;z-index:4;opacity:0;scale:.7;transform-origin:50% 100%;animation:none;
+  transition:opacity .3s,scale .55s cubic-bezier(.3,1.6,.5,1);}
+.sm-pal-scene.tr-burst .tr-swb,.sm-pal-scene.tr-burst .tr-swshadow{opacity:0;}
+.sm-pal-scene.tr-burst .tr-world .sm-pal-sw{opacity:1;scale:1;animation:smFloat 3s ease-in-out .6s infinite;}
+.sm-pal-scene.treasure .sm-bubble{left:28px;top:24px;width:430px;font-size:28px;z-index:5;visibility:hidden;animation:none;}
+.sm-pal-scene.treasure.tr-talk .sm-bubble{visibility:visible;animation:smPop .5s cubic-bezier(.34,1.56,.64,1) backwards;}
+@media (prefers-reduced-motion:reduce){ .sm-pal-scene.tr-chest-in .tr-chest.shut{animation:none;} .tr-world .tr-leaf{transition:none;} }
