@@ -5781,15 +5781,10 @@ SlideModules.STORY_FILL = {
       state.locked = true;
       smEmitCorrect(slide, "story_fill_correct", { revealed:revealedAny });
       sfxCorrect(); confettiCannon(); setSwMood("celebrate");
-      // CR: light each sentence as it is read, and each number in the story + the equation as it is said
-      const sents = [...story.querySelectorAll(".sm-sent")], starts = smSentenceStarts(d.cr_vo);
-      const cues = [];
-      sents.forEach((s, i) => { const at = starts[i + 1] != null ? starts[i + 1] : starts[i]; if(at != null) cues.push({ at, fn:() => sents.forEach((x, j) => x.classList.toggle("hl-sent", j === i)) }); });
-      d.answers.forEach((v, i) => { const at = smAt(d.cr_vo, v); if(at != null) cues.push({ at, fn:() => {
-        blanks.forEach((b, j) => b.classList.toggle("lit", j === i));
-        tokEls.forEach(t => t.classList.toggle("lit", t.textContent === v));
-      } }); });
-      smPlay(d.cr_vo, cues, () => {
+      /* (user 2026-11-23) no read-back VO here: once every answer is up in the story the answer box goes, the answers
+         in the story zoom a little (one after the other), and then the scroll goes back into the gate as before */
+      const sents = [...story.querySelectorAll(".sm-sent")];
+      const goOn = () => {
         sents.forEach(x => x.classList.remove("hl-sent")); smUnlit(wrap);
         if(!alive()) return;
         // the scroll is sealed and flies back into the gate → the door opens → portal → Swiftie walks through
@@ -5821,7 +5816,11 @@ SlideModules.STORY_FILL = {
             } else smLater(alive, rm ? 0 : 900, on);
           });
         });
-      });
+      };
+      tray.classList.add("sm-gone");
+      if(!rm) smLater(alive, 380, () => blanks.forEach((b, i) => b.animate([{ scale:1 }, { scale:1.28, offset:.45 }, { scale:1 }],
+        { duration:620, delay:i * 140, easing:"ease-in-out" })));
+      smLater(alive, rm ? 300 : 380 + 620 + (blanks.length - 1) * 140 + 250, goOn);
     };
     const place = (b, tile) => {
       b._val = tile._v; b.textContent = tile._v; b.classList.add("filled", "pop"); b.classList.remove("active", "ask");

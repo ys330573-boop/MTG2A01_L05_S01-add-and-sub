@@ -3500,3 +3500,6 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .sm-pal-scene.treasure .sm-bubble{left:28px;top:24px;width:430px;font-size:28px;z-index:5;visibility:hidden;animation:none;}
 .sm-pal-scene.treasure.tr-talk .sm-bubble{visibility:visible;animation:smPop .5s cubic-bezier(.34,1.56,.64,1) backwards;}
 @media (prefers-reduced-motion:reduce){ .sm-pal-scene.tr-chest-in .tr-chest.shut{animation:none;} .tr-world .tr-leaf{transition:none;} }
+
+/* (user 2026-11-23) the answer box goes once every answer is placed */
+.sm-tray.sm-gone{opacity:0;scale:.82;pointer-events:none;transition:opacity .35s ease,scale .35s ease;}
