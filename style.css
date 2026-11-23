@@ -3539,3 +3539,7 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .tr-world .tr-swb{z-index:612;} .tr-world .tr-swshadow{z-index:611;margin-left:-75px;}
 .tr-world .tr-chest2::after{content:"";position:absolute;left:8%;right:8%;bottom:-3%;height:12%;border-radius:50%;z-index:-1;
   background:radial-gradient(closest-side,rgba(90,45,40,.4),rgba(90,45,40,0));}
+
+/* (user 2026-11-23) Swiftie's shadow: soft and round, under her feet, behind the treasure like her */
+.tr-world .tr-swshadow{width:190px;height:40px;margin-left:-95px;transform-origin:50% 50%;
+  background:radial-gradient(closest-side,rgba(90,40,30,.62),rgba(90,40,30,.32) 50%,rgba(90,40,30,0));}

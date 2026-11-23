@@ -5476,7 +5476,7 @@ const TR_CAM = { s:1.28, fx:666, fy:330, sx:666, sy:360 };   // zoom, the hall p
 const TR_DIR = "assets/Treasure/";
 const TR_SPR = { point:{ f:"sw_point_chest", n:6, cw:331, gut:6, feet:412 }, glide:{ f:"sw_dance_glide", n:8, cw:332, gut:6, feet:410 },
   spin:{ f:"sw_dance_spin", n:8, cw:266, gut:6, feet:411 }, hop:{ f:"sw_dance_hop", n:8, cw:303, gut:6, feet:409 } };   // (each frame centred on her feet)
-const TR_SW = { x:452, feet:612, h:246 };            // Swiftie in the hall (world px): where she stands, her sprite's height
+const TR_SW = { x:452, feet:612, back:538, h:246 };  // Swiftie in the hall (world px): where she stands, where she dances (behind the treasure), her height
 const TR_CHEST = { x:666, base:386, w:172 };          // the chest standing on the top step's surface (user 2026-11-23: smaller, on the stair)
 [TR_SPR.point, TR_SPR.glide, TR_SPR.spin, TR_SPR.hop].forEach(t => { const i = new Image(); i.src = TR_DIR + t.f + ".webp"; });
 /* [treasure hall] (user 2026-11-23) 1 · arriving: the camera glides up the hall to the steps (GSAP) and the palace's gate
@@ -5499,17 +5499,21 @@ function smTreasure(sc, d, alive, done){
   // ---- Swiftie: one sprite, one clock (rAF), her place on the floor ----
   let swX = TR_SW.x, cur = null, list = null, li = 0, acc = 0, loopEnd = null, last = 0, dancing = false, dt0 = 0, raf = 0;
   const swCtx = sw.getContext("2d"), swImg = {}, DPR = Math.min(2, window.devicePixelRatio || 1) * 1.3;
-  let swSheet = null, swI = -1, swXd = null;
-  const frame = (sp, i) => { const k = TR_SW.h / 420, w = sp.cw * k;
-    if(swSheet !== sp){ swSheet = sp; swI = -1; sw.style.display = "block"; sw.style.width = w.toFixed(1) + "px"; sw.style.height = TR_SW.h + "px";
-      sw.style.top = Math.round(TR_SW.feet - sp.feet * k) + "px"; sw.style.zIndex = TR_SW.feet;
-      sw.width = Math.round(w * DPR); sw.height = Math.round(TR_SW.h * DPR);
+  let swSheet = null, swI = -1, swXd = null, swFeet = TR_SW.feet, swFd = null;
+  const swK = () => 1 - (TR_SW.feet - swFeet) * .0014;   // (further back on the floor: a little smaller)
+  const frame = (sp, i) => { const hh = TR_SW.h * swK(), k = hh / 420, w = sp.cw * k;
+    if(swSheet !== sp){ swSheet = sp; swI = -1; swFd = null; sw.style.display = "block";
+      sw.width = Math.round(sp.cw * TR_SW.h / 420 * DPR); sw.height = Math.round(TR_SW.h * DPR);
       if(!swImg[sp.f]){ const im = new Image(); im.src = TR_DIR + sp.f + ".webp"; swImg[sp.f] = im; } }
     const im = swImg[sp.f];
     if(swI !== i && im.complete && im.naturalWidth){ swI = i; swCtx.clearRect(0, 0, sw.width, sw.height); swCtx.imageSmoothingQuality = "high";
       swCtx.drawImage(im, i * (sp.cw + sp.gut), 0, sp.cw, 420, 0, 0, sw.width, sw.height); }
+    const fd = swFeet.toFixed(1);
+    if(swFd !== fd){ swFd = fd; swXd = null; sw.style.width = w.toFixed(1) + "px"; sw.style.height = hh.toFixed(1) + "px";
+      sw.style.top = (swFeet - sp.feet * k).toFixed(1) + "px"; sw.style.zIndex = Math.round(swFeet) - 6;
+      if(shadow){ shadow.style.top = (swFeet - 22 * swK()).toFixed(1) + "px"; shadow.style.zIndex = Math.round(swFeet) - 7; shadow.style.scale = swK().toFixed(3); } }
     const L = (swX - w / 2).toFixed(1);
-    if(swXd !== L){ swXd = L; sw.style.left = L + "px"; if(shadow){ shadow.style.left = swX.toFixed(1) + "px"; shadow.style.top = (TR_SW.feet - 8) + "px"; } } };
+    if(swXd !== L){ swXd = L; sw.style.left = L + "px"; if(shadow) shadow.style.left = swX.toFixed(1) + "px"; } };
   const play = (frames, ms, then) => { list = frames; li = 0; acc = 0; loopEnd = then || null; cur = ms; frame(list[0][0], list[0][1]); };
   const seq = (sp, a, b) => { const o = []; for(let i = a; i <= b; i++) o.push([sp, i]); return o; };
   const DANCE = [].concat(seq(TR_SPR.glide, 0, 7), seq(TR_SPR.glide, 0, 7), seq(TR_SPR.spin, 0, 7), seq(TR_SPR.hop, 0, 7), seq(TR_SPR.hop, 0, 7));
@@ -5562,12 +5566,13 @@ function smTreasure(sc, d, alive, done){
     if(!alive() || !sc.isConnected) return;
     const dt = Math.min(50, last ? now - last : 16); last = now; tAll += dt;
     if(list){ acc += dt; while(acc >= cur){ acc -= cur; li++; if(li >= list.length){ if(loopEnd){ const f = loopEnd; loopEnd = null; f(); } else li = list.length - 1; } } frame(list[li][0], list[li][1]); }
+    if(dancing){ swFeet += (TR_SW.back - swFeet) * (1 - Math.exp(-dt / (rm ? 1 : 420))); }   // (user 2026-11-23: behind the treasure)
     if(dancing && !rm){ dancT += dt;                         // she dances from side to side across the floor
       const nx = 666 + Math.sin(dancT / 1900 - 1.15) * 300; const vx = nx - swX; swX = nx;
       kickGap -= dt;
       items.forEach(it => { if(!it.live) return; it.cool = Math.max(0, (it.cool || 0) - dt); if(it.cool > 0 || kickGap > 0) return;
-        const dx = it.x - swX, dy = it.y - TR_SW.feet;
-        if(Math.abs(dx) < 50 && Math.abs(dy) < 40){
+        const dx = it.x - swX, dy = it.y - swFeet;
+        if(Math.abs(dx) < 50 && dy > -8 && dy < 34){
           const dir = Math.abs(dx) > 6 ? Math.sign(dx) : (Math.random() < .5 ? -1 : 1);
           it.vx = dir * (3 + Math.random() * 3.5); it.vy = (Math.random() < .5 ? -1 : 1) * (.8 + Math.random() * 1.8);
           it.hop = 12 + Math.random() * 10; it.cool = 1100 + Math.random() * 600; kickGap = 70;   // (one piece at a time)
