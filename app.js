@@ -5474,8 +5474,8 @@ sprImg(SPR_TURN); sprImg(SPR_RUN); sprImg(SPR_RUN_LEGACY);
    round cheering and says the end line (d.vo) in her bubble */
 const TR_CAM = { s:1.28, fx:666, fy:330, sx:666, sy:360 };   // zoom, the hall point it frames, where that point lands on screen
 const TR_DIR = "assets/Treasure/";
-const TR_SPR = { point:{ f:"sw_point_chest", n:6, cw:304, gut:6, feet:412 }, glide:{ f:"sw_dance_glide", n:8, cw:262, gut:6, feet:410 },
-  spin:{ f:"sw_dance_spin", n:8, cw:254, gut:6, feet:411 }, hop:{ f:"sw_dance_hop", n:8, cw:295, gut:6, feet:409 } };
+const TR_SPR = { point:{ f:"sw_point_chest", n:6, cw:331, gut:6, feet:412 }, glide:{ f:"sw_dance_glide", n:8, cw:332, gut:6, feet:410 },
+  spin:{ f:"sw_dance_spin", n:8, cw:266, gut:6, feet:411 }, hop:{ f:"sw_dance_hop", n:8, cw:303, gut:6, feet:409 } };   // (each frame centred on her feet)
 const TR_SW = { x:452, feet:612, h:246 };            // Swiftie in the hall (world px): where she stands, her sprite's height
 const TR_CHEST = { x:666, base:410, w:236 };          // the chest on the top step
 [TR_SPR.point, TR_SPR.glide, TR_SPR.spin, TR_SPR.hop].forEach(t => { const i = new Image(); i.src = TR_DIR + t.f + ".webp"; });
@@ -5486,62 +5486,86 @@ const TR_CHEST = { x:666, base:410, w:236 };          // the chest on the top st
    spin, hop, round and round), confetti, the end line (no speech bubble) */
 function smTreasure(sc, d, alive, done){
   const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), T = ms => rm ? 0 : ms;
-  const world = sc.querySelector(".tr-world"), swb = sc.querySelector(".tr-swb"), sw = sc.querySelector(".tr-sw");
-  const chest = sc.querySelector(".tr-chest2"), loot = sc.querySelector(".tr-loot"), cam = { s:1, tx:0, ty:0 };
+  const world = sc.querySelector(".tr-world"), swb = sc.querySelector(".tr-swb"), sw = sc.querySelector(".tr-sw"), shadow = sc.querySelector(".tr-swshadow");
+  const chest = sc.querySelector(".tr-chest2"), cam = { s:1, tx:0, ty:0 };
   const setCam = () => { world.style.transform = `translate(${cam.tx.toFixed(2)}px,${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`; };
-  const end = { s:TR_CAM.s, tx:TR_CAM.sx - TR_CAM.fx * TR_CAM.s, ty:TR_CAM.sy - TR_CAM.fy * TR_CAM.s };
+  const framing = (s, fx, fy, sx, sy) => ({ s, tx:sx - fx * s, ty:sy - fy * s });   // hall point (fx,fy) at screen (sx,sy), zoom s
+  const STEPS = framing(TR_CAM.s, TR_CAM.fx, TR_CAM.fy, TR_CAM.sx, TR_CAM.sy);
+  const CHEST = framing(2.15, TR_CHEST.x, TR_CHEST.base - 95, 666.5, 400);      // close on the chest (room for the hand under it)
+  const WIDE = framing(1.12, 666, 425, 666.5, 392);                              // the whole floor: the treasure and the dance
+  const camTo = (to, dur, ease, then) => { if(rm || !window.gsap){ Object.assign(cam, to); setCam(); if(then) then(); return; }
+    gsap.killTweensOf(cam); gsap.to(cam, Object.assign({ duration:dur, ease, onUpdate:setCam, onComplete:then }, to)); };
   setCam();
-  // Swiftie's sprite: a sheet and a frame
-  let swT = null;
+  // ---- Swiftie: one sprite, one clock (rAF), her place on the floor ----
+  let swX = TR_SW.x, cur = null, list = null, li = 0, acc = 0, loopEnd = null, last = 0, dancing = false, dt0 = 0, raf = 0;
   const frame = (sp, i) => { const k = TR_SW.h / 420, w = sp.cw * k;
-    sw.style.cssText = `display:block;left:${(TR_SW.x - w / 2).toFixed(1)}px;top:${(TR_SW.feet - sp.feet * k).toFixed(1)}px;width:${w.toFixed(1)}px;height:${TR_SW.h}px;` +
-      `background-image:url(${TR_DIR}${sp.f}.webp);background-size:${((sp.n * (sp.cw + sp.gut) - sp.gut) * k).toFixed(1)}px ${TR_SW.h}px;` +
-      `background-position:${(-i * (sp.cw + sp.gut) * k).toFixed(1)}px 0`; };
-  const play = (list, ms, then) => {   // list: [[sheet, frame], ...] at ms a frame, then then()
-    clearInterval(swT); let k = 0; frame(list[0][0], list[0][1]);
-    swT = setInterval(() => { if(!alive() || !sw.isConnected){ clearInterval(swT); return; }
-      if(++k >= list.length){ clearInterval(swT); if(then) then(); return; } frame(list[k][0], list[k][1]); }, ms); };
+    sw.style.cssText = `display:block;left:${Math.round(swX - w / 2)}px;top:${Math.round(TR_SW.feet - sp.feet * k)}px;width:${w.toFixed(1)}px;height:${TR_SW.h}px;z-index:${TR_SW.feet};` +
+      `background-image:url(${TR_DIR}${sp.f}.webp);background-size:${((sp.n * (sp.cw + sp.gut) - sp.gut) * k).toFixed(2)}px ${TR_SW.h}px;` +
+      `background-position:${(-i * (sp.cw + sp.gut) * k).toFixed(2)}px 0`;
+    if(shadow){ shadow.style.left = Math.round(swX) + "px"; shadow.style.top = (TR_SW.feet - 8) + "px"; } };
+  const play = (frames, ms, then) => { list = frames; li = 0; acc = 0; loopEnd = then || null; cur = ms; frame(list[0][0], list[0][1]); };
   const seq = (sp, a, b) => { const o = []; for(let i = a; i <= b; i++) o.push([sp, i]); return o; };
-  const dance = () => {                // glide, glide, spin, hop, hop - and round again
-    const loop = [].concat(seq(TR_SPR.glide, 0, 7), seq(TR_SPR.glide, 0, 7), seq(TR_SPR.spin, 0, 7), seq(TR_SPR.hop, 0, 7), seq(TR_SPR.hop, 0, 7));
-    if(rm){ frame(TR_SPR.hop, 0); return; }
-    const go = () => play(loop, 95, () => { if(alive()) go(); }); go(); };
-  // 3 · the treasure: lots of it flies out of the chest, bounces on the floor and stays there, twinkling now and then
-  let bursts = 0, opened = false, doneOnce = false;
+  const DANCE = [].concat(seq(TR_SPR.glide, 0, 7), seq(TR_SPR.glide, 0, 7), seq(TR_SPR.spin, 0, 7), seq(TR_SPR.hop, 0, 7), seq(TR_SPR.hop, 0, 7));
+  // ---- the treasure: flies out, bounces, lies on the floor; Swiftie's feet push it left and right ----
+  const items = []; let opened = false, bursts = 0, doneOnce = false;
   const spill = (n) => {
     const ox = TR_CHEST.x, oy = TR_CHEST.base - 120;
     for(let i = 0; i < n; i++){
-      const it = Math.floor(Math.random() * 12), side = Math.random() < .5 ? -1 : 1;
-      const lx = Math.max(150, Math.min(1180, ox + side * (60 + Math.random() * 470))), ly = 515 + Math.random() * 82;
-      const sz = 34 + (ly - 515) / 82 * 24, up = 150 + Math.random() * 140, rot = (Math.random() * 2 - 1) * 540;
-      const el = smEl("i", "tr-item"); loot.appendChild(el);
-      el.style.cssText = `left:${(ox - sz / 2).toFixed(1)}px;top:${(oy - sz / 2).toFixed(1)}px;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;` +
-        `background-size:${(sz * 4).toFixed(1)}px ${(sz * 3).toFixed(1)}px;background-position:${(-(it % 4) * sz).toFixed(1)}px ${(-Math.floor(it / 4) * sz).toFixed(1)}px;z-index:${Math.round(ly)}`;
+      if(items.length > 150){ const old = items.shift(); old.el.remove(); }
+      const k = Math.floor(Math.random() * 12), side = Math.random() < .5 ? -1 : 1;
+      const lx = Math.max(140, Math.min(1190, ox + side * (50 + Math.random() * 500))), ly = 545 + Math.random() * 100;
+      const sz = Math.round(34 + (ly - 545) / 100 * 24), up = 150 + Math.random() * 150, rot = (Math.random() * 2 - 1) * 540;
+      const el = smEl("i", "tr-item"); world.appendChild(el);
+      el.style.cssText = `left:${(ox - sz / 2).toFixed(1)}px;top:${(oy - sz / 2).toFixed(1)}px;width:${sz}px;height:${sz}px;z-index:${Math.round(ly)};` +
+        `background-size:${sz * 4}px ${sz * 3}px;background-position:${-(k % 4) * sz}px ${-Math.floor(k / 4) * sz}px`;
+      if(i % 4 === 0){ const tw = smEl("i", "tr-twk"); tw.style.animationDelay = (1.4 + Math.random() * 3).toFixed(2) + "s"; el.appendChild(tw); }
+      const it = { el, x:lx, y:ly, sz, rot:rot + 30, vx:0, hop:0, live:false };
       const dx = lx - ox, dy = ly - oy, kf = [];
-      for(let j = 0; j <= 10; j++){ const u = j / 10, h = 4 * up * u * (1 - u);   // the arc
+      for(let j = 0; j <= 10; j++){ const u = j / 10, h = 4 * up * u * (1 - u);
         kf.push({ transform:`translate(${(dx * u).toFixed(1)}px,${(dy * u - h).toFixed(1)}px) rotate(${(rot * u).toFixed(0)}deg)`, offset:u * .8 }); }
-      kf.push({ transform:`translate(${dx.toFixed(1)}px,${(dy - 18).toFixed(1)}px) rotate(${(rot + 20).toFixed(0)}deg)`, offset:.9 });   // a little bounce
+      kf.push({ transform:`translate(${dx.toFixed(1)}px,${(dy - 16).toFixed(1)}px) rotate(${(rot + 20).toFixed(0)}deg)`, offset:.9 });
       kf.push({ transform:`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) rotate(${(rot + 30).toFixed(0)}deg)`, offset:1 });
-      const a = el.animate(kf, { duration:rm ? 0 : 1250 + Math.random() * 450, delay:rm ? 0 : i * 22, easing:"cubic-bezier(.25,.4,.6,1)", fill:"forwards" });
-      if(!rm && i % 5 === 0) a.onfinish = () => { if(alive()) sfxPop(3 + (i % 7)); };
-      if(i % 4 === 0){ const tw = smEl("i", "tr-twk"); tw.style.cssText = `left:${(lx - 22).toFixed(1)}px;top:${(ly - 30).toFixed(1)}px;animation-delay:${(1.4 + Math.random() * 3).toFixed(2)}s`; loot.appendChild(tw); }
+      const a = el.animate(kf, { duration:rm ? 0 : 1200 + Math.random() * 450, delay:rm ? 0 : i * 20, easing:"cubic-bezier(.25,.4,.6,1)", fill:"forwards" });
+      a.onfinish = () => { if(!alive()) return; a.cancel(); it.live = true; place(it); if(!rm && Math.random() < .25) sfxPop(3 + Math.floor(Math.random() * 6)); };
+      items.push(it);
     }
   };
+  const place = (it) => { it.el.style.left = (it.x - it.sz / 2).toFixed(1) + "px"; it.el.style.top = (it.y - it.sz / 2 - it.hop).toFixed(1) + "px";
+    it.el.style.transform = `rotate(${it.rot.toFixed(0)}deg)`; };
+  let trickle = 0;
   const open = () => {
     if(!alive()) return;
     stopNudge(); bursts++;
     if(!opened){
       opened = true; sc.classList.add("tr-open-chest"); _tone([196, 147], "triangle", .16, .1); sfxSparkle();
-      clearInterval(swT); smLater(alive, T(500), () => { swb.style.opacity = "0"; dance(); });   // she dances for joy
-      smLater(alive, T(250), () => { sc.classList.add("tr-burst"); spill(36); confettiCannon(); burstStars(); setSwMood("celebrate"); });
-      smLater(alive, T(1400), () => { if(doneOnce) return; doneOnce = true; smPlay(d.vo, [], () => { if(alive()) done(); }); });
-    } else if(bursts <= 6){                // every tap after: another burst
-      chest.animate([{ scale:1 }, { scale:1.06, offset:.4 }, { scale:1 }], { duration:T(300) }); sfxSparkle(); spill(22);
+      smLater(alive, T(250), () => { sc.classList.add("tr-burst"); spill(30); confettiCannon(); burstStars(); setSwMood("celebrate");
+        trickle = 22; });                                   // and it keeps coming for a while
+      // the camera eases back, slowly, with a soft bounce, to the whole floor; Swiftie dances
+      smLater(alive, T(900), () => camTo(WIDE, 2.6, "back.out(1.25)"));
+      smLater(alive, T(700), () => { if(swb) swb.style.opacity = "0"; dancing = true; const dl = () => play(DANCE, 100, dl); dl(); });
+      smLater(alive, T(1600), () => { if(doneOnce) return; doneOnce = true; smPlay(d.vo, [], () => { if(alive()) done(); }); });
+    } else {                                                 // every tap after: another burst
+      chest.animate([{ scale:1 }, { scale:1.07, offset:.4 }, { scale:1 }], { duration:T(300) }); sfxSparkle(); spill(16); trickle = Math.max(trickle, 6);
       const b = sc.querySelector(".trc-burst"); if(b && !rm) b.animate([{ opacity:0, scale:.6 }, { opacity:.95, scale:1.05, offset:.3 }, { opacity:0, scale:1.3 }], { duration:900 });
     }
   };
-  // a tap on the chest (by where it lands, so the hint hand over it never swallows the tap)
-  // (on the document: the palace page's layers above the hall take no pointer events themselves)
+  // one clock for her frames, her steps across the floor, the trickle and the treasure she pushes about
+  let tAll = 0, tTrk = 0, dancT = 0;
+  const tick = (now) => {
+    if(!alive() || !sc.isConnected) return;
+    const dt = Math.min(50, last ? now - last : 16); last = now; tAll += dt;
+    if(list){ acc += dt; while(acc >= cur){ acc -= cur; li++; if(li >= list.length){ if(loopEnd){ const f = loopEnd; loopEnd = null; f(); } else li = list.length - 1; } } frame(list[li][0], list[li][1]); }
+    if(dancing && !rm){ dancT += dt;                         // she dances from side to side across the floor
+      const nx = 666 + Math.sin(dancT / 1900 - 1.15) * 300; const vx = nx - swX; swX = nx;
+      items.forEach(it => { if(!it.live) return; const dx = it.x - swX, dy = it.y - TR_SW.feet;
+        if(Math.abs(dx) < 52 && Math.abs(dy) < 46){ const dir = dx !== 0 ? Math.sign(dx) : Math.sign(vx) || 1; it.vx += dir * (2.2 + Math.random() * 1.6) + vx * .6; if(it.hop < 2) it.hop = 10 + Math.random() * 8; } }); }
+    if(trickle > 0){ tTrk += dt; if(tTrk > 170){ tTrk = 0; trickle--; spill(2); } }
+    items.forEach(it => { if(!it.live || (Math.abs(it.vx) < .05 && it.hop < .3)) return;
+      it.x = Math.max(110, Math.min(1220, it.x + it.vx * dt / 16)); it.vx *= Math.pow(.9, dt / 16); it.rot += it.vx * 3 * dt / 16; it.hop *= Math.pow(.82, dt / 16); place(it); });
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  // a tap on the chest (by where it lands: the palace page's layers above the hall take no pointer events themselves)
   const onTap = (e) => {
     if(!alive() || !sc.isConnected){ document.removeEventListener("pointerdown", onTap, true); return; }
     if(!sc.classList.contains("tr-chest-in")) return;
@@ -5551,19 +5575,16 @@ function smTreasure(sc, d, alive, done){
   document.addEventListener("pointerdown", onTap, true);
   smLater(alive, T(250), () => {
     // 1 · the camera glides up to the steps; Swiftie takes a few steps towards them; the gate opens
-    if(rm || !window.gsap){ Object.assign(cam, end); setCam(); }
-    else gsap.to(cam, Object.assign({ duration:1.6, ease:"power2.inOut", onUpdate:setCam }, end));
+    camTo(STEPS, 1.6, "power2.inOut");
     if(swb && !rm) swb.animate([{ translate:"0 0", scale:1 }, { translate:"0 -6px", scale:.97 }], { duration:1500, easing:"ease-in-out", fill:"forwards" });
     smLater(alive, T(450), () => { sc.classList.add("tr-open"); sfxWhoosh(); });
     smLater(alive, T(1500), () => { sc.classList.add("tr-chest-in"); sfxSparkle(); });
-    // 2 · she turns round to us and points at the chest; the hand shows the child where to tap
+    // 2 · she turns round and points at the chest; then the camera goes in close on the chest and a hand shows the tap
     smLater(alive, T(2100), () => { if(opened) return;
-      swb.style.opacity = "0";
-      play([].concat(seq(TR_SPR.spin, 4, 7), seq(TR_SPR.point, 0, 5)), 110, () => {
-        if(opened || !alive()) return; play([[TR_SPR.point, 4], [TR_SPR.point, 5], [TR_SPR.point, 4], [TR_SPR.point, 5]].concat(Array(40).fill([TR_SPR.point, 5])), 260); });
-    });
-    smLater(alive, T(3300), () => { if(!opened) smRevealHand(chest); });
-    smLater(alive, T(11000), () => { if(!opened){ chest.classList.add("tr-shake"); smLater(alive, T(380), open); } });   // (nobody tapped: it opens by itself)
+      if(swb) swb.style.opacity = "0";
+      const pt = () => play([[TR_SPR.point, 4], [TR_SPR.point, 5]], 300, pt); play([].concat(seq(TR_SPR.spin, 4, 7), seq(TR_SPR.point, 0, 5)), 110, pt); });
+    smLater(alive, T(3400), () => { if(!opened) camTo(CHEST, 1.3, "power2.inOut", () => { if(!opened) smRevealHand(chest); }); });
+    smLater(alive, T(12000), () => { if(!opened){ chest.classList.add("tr-shake"); smLater(alive, T(380), open); } });   // (nobody tapped: it opens by itself)
   });
 }
 

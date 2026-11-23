@@ -3525,10 +3525,16 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 @keyframes trBurst{0%{opacity:0;scale:.5;}25%{opacity:1;scale:1.05;}100%{opacity:.25;scale:1.25;}}
 .tr-world .tr-loot{position:absolute;left:0;top:0;width:1333px;height:750px;pointer-events:none;z-index:3;}
 .tr-world .tr-item{position:absolute;background-image:url(assets/Treasure/tr_items.webp);background-repeat:no-repeat;filter:drop-shadow(0 4px 3px rgba(80,40,30,.3));}
-.tr-world .tr-twk{position:absolute;width:44px;height:44px;background:url(assets/Treasure/fx_twinkle_gold.webp) 0 0/233.3px 44px no-repeat;opacity:0;
+.tr-world .tr-twk{position:absolute;width:44px;height:44px;background:url(assets/Treasure/fx_twinkle_gold.webp) 0 0/231px 44px no-repeat;opacity:0;
   animation:trTwk 3.2s steps(1) infinite;}
-@keyframes trTwk{0%{opacity:1;background-position:0 0;}8%{background-position:-47.2px 0;}16%{background-position:-94.4px 0;}24%{background-position:-141.6px 0;}32%{background-position:-188.8px 0;}40%,100%{opacity:0;}}
+@keyframes trTwk{0%{opacity:1;background-position:0 0;}8%{background-position:-46.75px 0;}16%{background-position:-93.5px 0;}24%{background-position:-140.25px 0;}32%{background-position:-187px 0;}40%,100%{opacity:0;}}
 .tr-world .tr-sw{position:absolute;display:none;background-repeat:no-repeat;z-index:4;pointer-events:none;}
 .tr-world .tr-swb{z-index:4;left:356px;top:390px;height:250px;}
 .tr-world .tr-swshadow{left:452px;top:604px;z-index:3;}
 @media (prefers-reduced-motion:reduce){ .sm-pal-scene.tr-chest-in .tr-chest2{animation:none;} .tr-world .tr-twk{animation:none;} }
+
+/* (user 2026-11-23) the treasure lies in the hall among Swiftie by depth (z = its place on the floor); its twinkle rides on it */
+.tr-world .tr-item .tr-twk{left:50%;top:-6px;margin-left:-22px;}
+.tr-world .tr-swb{z-index:612;} .tr-world .tr-swshadow{z-index:611;margin-left:-75px;}
+.tr-world .tr-chest2::after{content:"";position:absolute;left:8%;right:8%;bottom:-3%;height:12%;border-radius:50%;z-index:-1;
+  background:radial-gradient(closest-side,rgba(90,45,40,.4),rgba(90,45,40,0));}
