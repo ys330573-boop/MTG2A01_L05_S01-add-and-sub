@@ -5709,7 +5709,8 @@ SlideModules.STORY_FILL = {
     // [door layout] while the puzzle panel is open it stands on the right and Swiftie (big) on the left;
     // he comes in with the panel and goes when it rolls up (style.css .sm-door-buddy, shown by .focus)
     // he talks (the lip-moving clip) while a voice-over plays and rests with his beak closed when it is quiet
-    { const bud = smEl("img", "sm-door-buddy"); bud.src = SW_PAL.still; bud.alt = ""; bud.draggable = false; wrap.appendChild(bud);
+    // (user 2026-11-23: no Swiftie beside the word problem - not needed)
+    if(false){ const bud = smEl("img", "sm-door-buddy"); bud.src = SW_PAL.still; bud.alt = ""; bud.draggable = false; wrap.appendChild(bud);
       let talk = false; const lip = setInterval(() => {
         if(!alive() || !bud.isConnected){ clearInterval(lip); return; }
         const on = !!isPlaying && wrap.classList.contains("focus");
@@ -5826,7 +5827,21 @@ SlideModules.STORY_FILL = {
       tray.classList.add("sm-gone");
       if(!rm) smLater(alive, 380, () => blanks.forEach((b, i) => b.animate([{ scale:1 }, { scale:1.28, offset:.45 }, { scale:1 }],
         { duration:620, delay:i * 140, easing:"ease-in-out" })));
-      smLater(alive, rm ? 300 : 380 + 620 + (blanks.length - 1) * 140 + 250, goOn);
+      // (user 2026-11-23) then the answer - the number sentence and the story - zooms up to fill the screen, stays a moment, goes back
+      const zoomUp = () => {
+        if(!alive()) return;
+        const st = $("stage").querySelector(".stage-inner").getBoundingClientRect(), pr = parch.getBoundingClientRect();
+        const a = eqc.getBoundingClientRect(), b = story.getBoundingClientRect();
+        const ux0 = Math.min(a.left, b.left), uy0 = Math.min(a.top, b.top), ux1 = Math.max(a.right, b.right), uy1 = Math.max(a.bottom, b.bottom);
+        const anc = pr.width / (parch.offsetWidth || pr.width), k = Math.min(st.width * .94 / (ux1 - ux0), st.height * .88 / (uy1 - uy0));
+        const ux = (ux0 + ux1) / 2, uy = (uy0 + uy1) / 2, sx = st.left + st.width / 2, sy = st.top + st.height / 2;
+        parch.style.transformOrigin = `${((ux - pr.left) / anc).toFixed(1)}px ${((uy - pr.top) / anc).toFixed(1)}px`;
+        const tf = `translate(${((sx - ux) / anc).toFixed(1)}px,${((sy - uy) / anc).toFixed(1)}px) scale(${k.toFixed(3)})`;
+        const z = parch.animate([{ transform:"none" }, { transform:tf, offset:.3 }, { transform:tf, offset:.78 }, { transform:"none" }],
+          { duration:2300, easing:"cubic-bezier(.45,0,.25,1)" });
+        z.onfinish = () => { parch.style.transformOrigin = ""; goOn(); };
+      };
+      smLater(alive, rm ? 300 : 380 + 620 + (blanks.length - 1) * 140 + 200, rm ? goOn : zoomUp);
     };
     const place = (b, tile) => {
       b._val = tile._v; b.textContent = tile._v; b.classList.add("filled", "pop"); b.classList.remove("active", "ask");
@@ -5846,7 +5861,8 @@ SlideModules.STORY_FILL = {
     };
     // intro: VO1 (equation tokens light in sync) → VO2 (each sentence lights; its box pulses on "कुछ / कितनी")
     const sents = [...story.querySelectorAll(".sm-sent")];
-    const free = smReplay((done) => smPlay(d.vo2, vo2Cues(), () => { sents.forEach(x => x.classList.remove("hl-sent")); done(); }));
+    // (user 2026-11-23) the word problem has no voice-over: it is not read out, a tapped box is not spoken, nothing to replay
+    const free = smReplay((done) => done());
     const endIntro = smOnce(() => { free(); sents.forEach(x => x.classList.remove("hl-sent")); blanks.forEach(b => b.classList.remove("pulse")); smUnlit(eqc); setSwMood("point"); markActive(); });
     let busyTap = false;
     blanks.forEach(b => b.addEventListener("click", () => {
@@ -5854,7 +5870,6 @@ SlideModules.STORY_FILL = {
       endIntro();
       if(d.mode === "tap"){ active = blanks.indexOf(b); markActive(); }
       b.classList.add("ask"); setTimeout(() => b.classList.remove("ask"), 900);
-      smPlay(d.box_vo[b._i], [], () => {});
     }));
     tiles.forEach(tile => {
       if(d.mode === "drag") smDraggable(tile, {
@@ -5878,12 +5893,8 @@ SlideModules.STORY_FILL = {
         cues.push({ at:w.ms, fn:() => { b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse"); } }); } });
       return cues;
     };
-    setSwMood("talk");
-    smSteps([
-      stageIn, 250,
-      { id:d.vo1, cues:() => smTokCues(d.vo1, tokEls, tokens), post:() => smUnlit(eqc), gap:300 },
-      { id:d.vo2, cues:vo2Cues, post:() => { sents.forEach(x => x.classList.remove("hl-sent")); blanks.forEach(b => b.classList.remove("pulse")); } }
-    ], alive, endIntro);
+    setSwMood("point");
+    smSteps([stageIn, 250], alive, endIntro);
   }
 };
 
