@@ -238,13 +238,19 @@ function stopAudio(){
       if(seq){ quietSince = 0; heard = true; } else if(!quietSince) quietSince = now;
       const settled = !seq && now - quietSince >= 700;
       if(intro && ((heard && settled) || (!heard && now - openAt > 8000))) intro = false;
-      const busy = !settled || intro;
+      const hold = window.__spkHold != null && window.__spkHold === pg;
+      const busy = !settled || intro || hold;
       if(document.body && document.body.classList.contains("spk-busy") !== busy) document.body.classList.toggle("spk-busy", busy);
     }catch(e){}
   };
   setInterval(tick, 80);
 })();
 const speakerBusy = ()=> document.body.classList.contains("spk-busy");
+/* (QA 2026-11-27) a page that talks in one long sequence with silent beats in it (T1/T2's worked example, P1's drag demo)
+   keeps the speaker grey - and taps held - until the whole sequence is over, not just each clip */
+function spkHold(on){ window.__spkHold = on ? state.slideStart : null; }
+/* run fn once cond() holds (checked every 80 ms); stops if the page is left */
+function smWhen(alive, cond, fn){ const iv = setInterval(() => { if(!alive()){ clearInterval(iv); return; } if(!cond()) return; clearInterval(iv); fn(); }, 80); }
 /* [VO lock] (user 2026-11-18) the whole game takes a tap or a drag only once the voice-over is over: while a line plays -
    and in the short gap between chained lines (spk-busy) - every press inside the stage is swallowed before any handler
    sees it. The cover (its own wait for the greeting) and the transition gate are left alone. */
@@ -3274,13 +3280,13 @@ function smTokCues(id, els, tokens, from){
 function smUnlit(root){ root.querySelectorAll(".lit").forEach(e => e.classList.remove("lit")); }
 /* [reveal] when a screen shows the answer (after the wrong tries), the hand nudge points at it too; it goes away at the
    child's next tap anywhere */
-function smRevealHand(el){
+function smRevealHand(el, delay){
   if(!el) return;
   setTimeout(() => {
     if(!el.isConnected || !placeNudge(el)) return;
     const off = () => { stopNudge(); document.removeEventListener("pointerdown", off, true); };
     document.addEventListener("pointerdown", off, true);
-  }, 450);   // after the wiggle / fade has settled
+  }, delay == null ? 450 : delay);   // after the wiggle / fade has settled
 }
 
 /* ---------- counted objects (rows of ten) ---------- */
@@ -3756,7 +3762,8 @@ function smBalloonGift(cfg, card, alive, close, sync){
   const $$ = s => [...card.querySelectorAll(s)], lbl = card.querySelector(".golu .sm-bp-lbl");
   const shown = $$(".sm-bp-it:not(.slot)"), slotsT = $$(".golu .sm-bp-it.ten.slot"), slotsO = $$(".golu .sm-bp-it.one.slot");
   const givT = $$(".dadi .sm-bp-it.ten"), givO = $$(".dadi .sm-bp-it.one");
-  const set = (v) => { lbl.textContent = v + " गुब्बारे"; lbl.animate([{ scale:"1" }, { scale:"1.12" }, { scale:"1" }], { duration:300, easing:"ease-out" }); };
+  const set = (v, el) => { el = el || lbl; el.textContent = v + " गुब्बारे"; el.animate([{ scale:"1" }, { scale:"1.12" }, { scale:"1" }], { duration:300, easing:"ease-out" }); };
+  const dLbl = card.querySelector(".dadi .sm-bp-lbl"); let dv = cfg.b;
   /* [SME] the order, in step with the hint VO ("गोलू के पास पहले 42 गुब्बारे थे। फिर दादी ने 11 गुब्बारे और दिए। ..."):
      only Golu's box is on screen first (in the middle, his balloons simply there - no pop-in flashes); on "दादी" he steps
      aside and Dadi's box comes in; on "11" her balloons themselves go over into the places waiting in his frame; then her
@@ -3792,6 +3799,7 @@ function smBalloonGift(cfg, card, alive, close, sync){
       const a = smRect(el), z = smRect(to), fly = el.cloneNode(true);
       fly.classList.add("sm-bp-fly"); fly.style.left = (a.x - box.x) + "px"; fly.style.top = (a.y - box.y) + "px"; card.appendChild(fly);
       el.style.visibility = "hidden";   // [SME] Dadi's own balloons go over (no grey copy stays behind) and keep their colours
+      dv -= add; set(dv, dLbl);
       const dx = z.x - a.x, dy = z.y - a.y;
       fly.animate([{ transform:"translate(0,0)" }, { transform:`translate(${dx * .5}px,${dy * .5 - 70}px) scale(1.08)`, offset:.5 }, { transform:`translate(${dx}px,${dy}px)` }],
         { duration:950, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards" }).onfinish = () => {
@@ -3805,6 +3813,7 @@ function smBalloonGift(cfg, card, alive, close, sync){
       smLater(alive, 500, () => {
         const dx = centreDx();
         golu.animate([{ transform:"translateX(0)" }, { transform:`translateX(${dx}px)` }], { duration:700, easing:"cubic-bezier(.3,.8,.3,1)", fill:"forwards" });
+        lbl.classList.add("up");
         smLater(alive, 700, () => { handed = true; tryClose(); });
       });
     });
@@ -3827,12 +3836,14 @@ function smClassroom(cfg, card, alive, close, sync){
                 smGroup(cfg.kindB, cfg.b, { cols:10 }).replace(/^<div[^>]*>/, "");
   card.classList.add("sm-cr-card");
   card.innerHTML = `<div class="sm-cr">` +
-    box("boys", "लड़के", smGroup(cfg.kind, cfg.a, { cols:10, cls:"ga" })) +
-    box("girls", "लड़कियाँ", smGroup(cfg.kindB, cfg.b, { cols:10, cls:"gb" })) +
+    box("boys", `<b>${cfg.a}</b> लड़के`, smGroup(cfg.kind, cfg.a, { cols:10, cls:"ga" })) +
+    box("girls", `<b>${cfg.b}</b> लड़कियाँ`, smGroup(cfg.kindB, cfg.b, { cols:10, cls:"gb" })) +
     box("room", "कक्षा", `<div class="sm-cr-board"></div><div class="sm-cr-floor">${seats}</div>`) + `</div>`;
   const $$ = s => [...card.querySelectorAll(s)];
   const boys = card.querySelector(".sm-cr-side.boys"), girls = card.querySelector(".sm-cr-side.girls"), room = card.querySelector(".sm-cr-side.room");
   const kids = $$(".ga .sm-it").concat($$(".gb .sm-it")), places = $$(".sm-cr-floor .sm-it");
+  // (QA 2026-11-27) the classroom's count: it goes up with each child that sits down, and ends as the one total
+  const rLbl = room.querySelector(".sm-cr-lbl"); let rv = 0;
   places.forEach(p => p.classList.add("slot"));
   [boys, girls].forEach(b => b.style.visibility = "hidden");
   const show = (b) => { b.style.visibility = ""; sfxPop(3);
@@ -3852,11 +3863,13 @@ function smClassroom(cfg, card, alive, close, sync){
         el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${dx * .5}px,${dy * .5 - 40}px) scale(1.1)`, offset:.5 }, { transform:`translate(${dx}px,${dy}px)` }],
           { duration:MS, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards" }).onfinish = () => {
             if(!alive()) return; places[i].classList.remove("slot"); el.style.visibility = "hidden"; if(i % 4 === 0) sfxPop(i);
+            rv++; rLbl.innerHTML = rv === kids.length ? `<b>${rv}</b> बच्चे` : `<b>${rv}</b>`;
           };
       }, i * STAG));
       // everyone is in the classroom: the two boxes go, the classroom comes to the middle
       smLater(alive, (kids.length - 1) * STAG + MS + 300, () => {
-        glow();
+        glow(); rLbl.classList.add("tot");
+        rLbl.animate([{ scale:"1" }, { scale:"1.25" }, { scale:"1" }], { duration:500, easing:"ease-out" });
         [boys, girls].forEach(b => b.animate([{ opacity:1, transform:"none" }, { opacity:0, transform:"translateY(20px) scale(.9)" }], { duration:450, easing:"ease-in", fill:"forwards" }));
         smLater(alive, 500, () => {
           const c = smRect(card), r = smRect(room), dx = (c.x + c.w / 2) - (r.x + r.w / 2);
@@ -3912,6 +3925,8 @@ function smLaddooFrames(cfg, card, alive, close, sync){
   const POP = sync ? 22 : 55;
   smLater(alive, 400, () => { mine.forEach(it => it.style.visibility = ""); smPopIn(mine, POP, sfxPop); });
   const STEP = sync ? 220 : 260, FLY = 720, dadiPanel = card.querySelector(".dadi .sm-bp-panel");
+  // (QA 2026-11-27) Dadi's count, going down with each laddoo that leaves her
+  const dLbl = smEl("div", "sm-bp-lbl", cfg.a + " लड्डू"); dadiPanel.insertBefore(dLbl, dadiPanel.firstChild); let dv = cfg.a;
   /* [G4 hint VO] with the hint VO ("पहले 35 लड्डू थे। फिर बच्चों ने 15 लड्डू खा लिए। तो लड्डू बढ़े या कम हुए?"):
      Dadi's panel lights up on "35", the children's picture on "बच्चों", the laddoos go over on "15", and the card
      closes only once both the eating and the VO are over */
@@ -3926,6 +3941,7 @@ function smLaddooFrames(cfg, card, alive, close, sync){
       const a = smRect(el), p = smRect(pic), s = SPOT[i % 2], fly = el.cloneNode(true);
       fly.classList.add("sm-bp-fly"); fly.style.left = (a.x - box.x) + "px"; fly.style.top = (a.y - box.y) + "px";
       fly.style.width = a.w + "px"; fly.style.height = a.h + "px"; card.appendChild(fly); el.classList.add("gone");
+      dv--; dLbl.textContent = dv + " लड्डू"; dLbl.animate([{ scale:"1" }, { scale:"1.12" }, { scale:"1" }], { duration:260, easing:"ease-out" });
       const dx = p.x + p.w * s.x - (a.x + a.w / 2), dy = p.y + p.h * s.y - (a.y + a.h / 2) - (i % 3) * 6;
       fly.animate([{ transform:"translate(0,0)", opacity:1 }, { transform:`translate(${dx * .5}px,${dy * .5 - 70}px) scale(1.15)`, opacity:1, offset:.5 },
           { transform:`translate(${dx}px,${dy}px) scale(.85)`, opacity:1, offset:.9 }, { transform:`translate(${dx}px,${dy + 4}px) scale(.6)`, opacity:0 }],
@@ -3934,7 +3950,7 @@ function smLaddooFrames(cfg, card, alive, close, sync){
         };
     }, i * STEP));
     smLater(alive, gone.length * STEP + FLY + 400, () => {
-      dadiPanel.classList.add("kept");
+      dadiPanel.classList.add("kept"); dLbl.classList.add("up");
       if(sync){ ate = true; tryClose(); } else smLater(alive, 2200, close);
     });
   }));
@@ -3962,11 +3978,11 @@ function smBananaBasket(cfg, card, alive, close, sync){
     rows += `<div class="sm-bb-row">${its}</div>`;
   }
   card.classList.add("sm-bb-card");
-  card.innerHTML = `<div class="sm-bb"><div class="sm-bb-basket"><div class="sm-bb-rows">${rows}</div></div>` +
+  card.innerHTML = `<div class="sm-bb"><div class="sm-bb-col"><div class="sm-bp-lbl sm-bb-lbl">${cfg.a} केले</div><div class="sm-bb-basket"><div class="sm-bb-rows">${rows}</div></div></div>` +
     `<div class="sm-bb-mk"><img src="${smArt("char_monkey")}" alt="" draggable="false"></div></div>`;
   const all = [...card.querySelectorAll(".sm-bb-it")], scene = card.querySelector(".sm-bb"), basket = card.querySelector(".sm-bb-basket");
   const mk = card.querySelector(".sm-bb-mk"), mkImg = mk.querySelector("img"), HAND = { x:.46, y:.5 }, MOUTH = { x:.54, y:.44 };
-  const synced = !!sync, STEP = 210, FLY = 680;
+  const synced = !!sync, STEP = 210, FLY = 680, bLbl = card.querySelector(".sm-bb-lbl"); let bv = cfg.a;
   let ate = false, voOver = !synced;
   const tryClose = () => { if(ate && voOver) smLater(alive, 1600, close); };
   // the bananas are in the basket from the moment the card opens (an empty basket waiting for "27" looked like it was
@@ -3997,6 +4013,7 @@ function smBananaBasket(cfg, card, alive, close, sync){
       const a = smRect(el), m = smRect(mkImg), w = el.offsetWidth, fly = el.cloneNode(true);
       fly.classList.add("sm-bb-fly"); fly.style.left = (a.x + a.w / 2 - w / 2 - box.x) + "px"; fly.style.top = (a.y + a.h / 2 - w / 2 - box.y) + "px";
       card.appendChild(fly); el.classList.add("gone");
+      bv--; bLbl.textContent = bv + " केले"; bLbl.animate([{ scale:"1" }, { scale:"1.12" }, { scale:"1" }], { duration:260, easing:"ease-out" });
       const dx = m.x + m.w * HAND.x - (a.x + a.w / 2), dy = m.y + m.h * HAND.y - (a.y + a.h / 2);
       // (the `translate` property, not `transform`: the banana's `rotate` would turn a transform's path too)
       fly.animate([{ translate:"0 0", scale:"1", opacity:1 }, { translate:`${dx * .5}px ${dy * .5 - 70}px`, scale:"1.1", opacity:1, offset:.5 },
@@ -4004,7 +4021,7 @@ function smBananaBasket(cfg, card, alive, close, sync){
         { duration:FLY, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards" }).onfinish = () => { if(!alive()) return; fly.remove(); munch(i); sfxPop(i); };
     }, i * STEP));
     smLater(alive, gone.length * STEP + FLY + 300, () => {
-      hop(0, 340, 900); scene.classList.add("kept");
+      hop(0, 340, 900); scene.classList.add("kept"); bLbl.classList.add("up");
       smLater(alive, 900, () => { ate = true; if(synced) tryClose(); else smLater(alive, 1600, close); });
     });
   }));
@@ -4256,8 +4273,8 @@ SlideModules.WORKED_EXAMPLE = {
       { id:S[6], cues:() => smTokCues(S[6], cards, fullTok), post:() => { smUnlit(eq); eq.classList.add("glow"); smLater(alive, 1300, () => eq.classList.remove("glow")); } }
     ]);
     const free = smReplay((done) => smPlay(S[6], smTokCues(S[6], cards, fullTok), () => { smUnlit(eq); done(); }));
-    setSwMood("talk");
-    smSteps(steps, alive, () => { free(); setNavActive(true); setSwMood("point"); });
+    setSwMood("talk"); spkHold(true);
+    smSteps(steps, alive, () => { spkHold(false); free(); setNavActive(true); setSwMood("point"); });
   }
 };
 
@@ -4401,10 +4418,14 @@ SlideModules.SIGN_DRAG = {
           { at:c, fn:() => sync.c && sync.c() }]), () => {});
       } else {
         revealed = true; state.scaffoldLevel = 3; stopAudio();
-        smWiggle(tile, 430); tiles.forEach(t => { if(t !== right) t.classList.add("faded"); }); right.classList.add("pulse"); smRevealHand(right);
-        // (user 2026-11-19) the hand on the right sign comes with its line (G1: "सवारियाँ बढ़ गईं, इसलिए हम जोड़ करेंगे।")
-        if(d.wa2_vo) smPlay(d.wa2_vo, [], () => {});
+        smWiggle(tile, 430);
         SwiftPAL.emit("answer_revealed", { slide_id:slide.id, phase:slide.phase, attempts:state.attempts });
+        /* (QA 2026-11-27) its line first (G1: "सवारियाँ बढ़ गईं, इसलिए हम जोड़ करेंगे।"); only once it is over does the other sign
+           fade and the right one pulse, and the hand comes when a tap can be taken (the speaker has settled) */
+        const showIt = () => { tiles.forEach(t => { if(t !== right) t.classList.add("faded"); }); right.classList.add("pulse"); };
+        if(d.wa2_vo){ busyHint = true; smPlay(d.wa2_vo, [], () => {});
+          smWhen(alive, () => !isPlaying, () => { busyHint = false; showIt(); smWhen(alive, () => !speakerBusy(), () => smRevealHand(right, 0)); }); }
+        else { showIt(); smRevealHand(right); }
       }
       idleArm();
     };
@@ -4494,27 +4515,18 @@ SlideModules.PICK_SENTENCE = {
       smWrong(slide); smWiggle(cell); cell.classList.add("flash"); setTimeout(() => cell.classList.remove("flash"), 700);
       if(state.attempts === 1){ state.scaffoldLevel = 1; smPlay(d.wa1_vo, smNumCues(story, d.wa1_vo), () => {}); }
       else if(state.attempts === 2){ state.scaffoldLevel = 2; busy = true; stopAudio();
-        if(d.anim && d.anim.handover && d.wa1_vo){
-          // [SME] G3: the balloon hint plays WITH its VO - Dadi comes in on "दादी", her balloons go over on "11"
-          const sync = {}, i42 = smFind(d.wa1_vo, String(d.anim.a)), at = (w, from) => { const j = smWords(d.wa1_vo).findIndex((x, k) => k >= (from || 0) && smNorm(x.w) === w); return j < 0 ? null : smWords(d.wa1_vo)[j].ms; };
-          smAnimate(d.anim, alive, () => { busy = false; }, sync);
-          smPlay(d.wa1_vo, [{ at:at("दादी", Math.max(0, i42)), fn:() => sync.dadi && sync.dadi() }, { at:smAt(d.wa1_vo, String(d.anim.b), Math.max(0, i42 + 1)), fn:() => sync.give && sync.give() }],
-            () => sync.end && sync.end());
-        } else if(d.anim && d.anim.frames && d.wa1_vo){
-          // [G4] the laddoo hint plays WITH its VO: Dadi's laddoos light on "35", the children on "बच्चों", the eating on "15"
-          const sync = {}, i35 = smFind(d.wa1_vo, String(d.anim.a)), at = (w, from) => { const j = smWords(d.wa1_vo).findIndex((x, k) => k >= (from || 0) && smNorm(x.w).startsWith(w)); return j < 0 ? null : smWords(d.wa1_vo)[j].ms; };
-          smAnimate(d.anim, alive, () => { busy = false; }, sync);
-          smPlay(d.wa1_vo, [{ at:smAt(d.wa1_vo, String(d.anim.a)), fn:() => sync.dadi && sync.dadi() },
-              { at:at("बच्च", Math.max(0, i35)), fn:() => sync.kids && sync.kids() },
-              { at:smAt(d.wa1_vo, String(d.anim.b), Math.max(0, i35 + 1)), fn:() => sync.give && sync.give() }],
-            () => sync.end && sync.end());
-        } else smAnimate(d.anim, alive, () => { busy = false; }); }
+        // (QA 2026-11-27) the picture hint plays on its own - the 1st hint's VO is not repeated; the count on it goes up or
+        // down with each object that moves
+        smAnimate(d.anim, alive, () => { busy = false; }); }
       else {
         revealed = true; state.scaffoldLevel = 3;
-        cells.forEach(c => { if(c !== right) c.classList.add("faded"); }); right.classList.add("reveal"); smRevealHand(right);
-        // (user 2026-11-19) the hand comes with its line (G3: "42 गुब्बारे थे, 11 और आ गए। इसलिए 42 में 11 जोड़ेंगे।")
-        if(d.wa3_vo) smPlay(d.wa3_vo, [], () => {});
         SwiftPAL.emit("answer_revealed", { slide_id:slide.id, phase:slide.phase, attempts:state.attempts });
+        /* (QA 2026-11-27) its line first (G3: "42 गुब्बारे थे, 11 और आ गए। इसलिए 42 में 11 जोड़ेंगे।"); once it is over the wrong
+           sentences fade and the right one lights, and the hand comes when a tap can be taken (the speaker has settled) */
+        const showIt = () => { cells.forEach(c => { if(c !== right) c.classList.add("faded"); }); right.classList.add("reveal"); };
+        if(d.wa3_vo){ busy = true; smPlay(d.wa3_vo, [], () => {});
+          smWhen(alive, () => !isPlaying, () => { busy = false; showIt(); smWhen(alive, () => !speakerBusy(), () => smRevealHand(right, 0)); }); }
+        else { showIt(); smRevealHand(right); }
       }
     });
     setSwMood("talk");
@@ -4643,6 +4655,24 @@ SlideModules.BUILD_SENTENCE = {
       el.animate([{ opacity:0, translate:"0 18px" }, { opacity:1, translate:"0 0" }], { duration:460, delay:k * 160, easing:"cubic-bezier(.3,.8,.25,1)", fill:"backwards" }); }));
     const free = smReplay((done) => smPlay(d.story_vo, smKaraoke(story, d.story_vo), () => { smKaraokeClear(story); done(); }));
     const endIntro = smOnce(() => { showWork(); free(); smKaraokeClear(story); setSwMood("point"); armIdle(); });
+    /* (QA 2026-11-27) P1 brings in dragging midway through the lesson, so once the instruction is said the hand shows it
+       once: it presses a card, carries a see-through copy of it into the first box and lets go - the copy fades there (the
+       box stays empty) and the hand lifts. Taps wait (the speaker stays grey) until the demo is over. */
+    const demo = (next) => {
+      const z = slots[0], tile = z && tiles.find(t => t._v === z._spec.accept[0]), nh = $("nudgeHand");
+      if(!d.demo || !tile || !nh || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ next(); return; }
+      busy = true; spkHold(true);
+      const PRESS = 650, FLY = 1500, sc = smScale(), a = tile.getBoundingClientRect(), b = z.getBoundingClientRect();
+      const at = `${(((a.left + a.width / 2) - (b.left + b.width / 2)) / sc).toFixed(1)}px ${(((a.top + a.height / 2) - (b.top + b.height / 2)) / sc).toFixed(1)}px`;
+      const end = () => { stopNudge(); busy = false; spkHold(false); next(); };
+      if(!placeNudge(z)){ end(); return; }
+      nh._drag = [nh.animate([{ translate:at, offset:0 }, { translate:at, offset:PRESS / (PRESS + FLY), easing:"cubic-bezier(.45,.05,.3,1)" },
+        { translate:"0px 0px", offset:1 }], { duration:PRESS + FLY, fill:"forwards" })];
+      tile.animate([{ scale:"1" }, { scale:".92" }, { scale:"1" }], { duration:300, delay:PRESS - 300, easing:"ease-out" });
+      smLater(alive, PRESS, () => smFly(tile, z, FLY, () => { if(!alive()) return;
+        z.classList.remove("idle"); void z.offsetWidth; z.classList.add("idle");
+        smLater(alive, 700, () => { z.classList.remove("idle"); end(); }); }, { ghost:true, fadeEnd:true }));
+    };
     tiles.forEach(tile => smDraggable(tile, {
       can:() => !state.locked && !busy && !tile.classList.contains("used"),
       start:() => { clearTimeout(idleT); slots.forEach(s => s.classList.remove("idle")); },
@@ -4655,7 +4685,7 @@ SlideModules.BUILD_SENTENCE = {
       tap:() => armIdle()
     }));
     setSwMood("talk");
-    smSteps([{ id:d.story_vo, cues:() => smKaraoke(story, d.story_vo), post:() => smKaraokeClear(story), gap:350 }, { id:d.q_vo, pre:showWork }],
+    smSteps([{ id:d.story_vo, cues:() => smKaraoke(story, d.story_vo), post:() => smKaraokeClear(story), gap:350 }, { id:d.q_vo, pre:showWork, gap:400 }, demo],
       alive, endIntro);
   }
 };
@@ -4685,7 +4715,8 @@ SlideModules.PICK_STORY = {
         { duration:460, easing:"cubic-bezier(.3,.8,.25,1)" }); sfxPop(4 + cards.indexOf(c) * 3); };
     const readCard = (c, done) => { showCard(c); cards.forEach(x => x.classList.toggle("reading", x === c)); smPlay(c._s.vo, smKaraoke(c, c._s.vo), () => { c.classList.remove("reading"); smKaraokeClear(c); if(done) done(); }); };
     const free = smReplay((done) => smPlay(d.q_vo, [], done));
-    const endIntro = smOnce(() => { cards.forEach(showCard); free(); eqc.classList.remove("lit", "lit-all"); cards.forEach(x => { x.classList.remove("reading"); smKaraokeClear(x); }); setSwMood("point"); });
+    // (QA 2026-11-27) after the intro the speaker replays the instruction, not the story read last (as after the idle line)
+    const endIntro = smOnce(() => { if(d.idle_vo) noteVo(smVO(d.idle_vo)); cards.forEach(showCard); free(); eqc.classList.remove("lit", "lit-all"); cards.forEach(x => { x.classList.remove("reading"); smKaraokeClear(x); }); setSwMood("point"); });
     /* [P3/P4 idle] (user 2026-11-19) 14 s with no tap and no voice-over: "इस संख्या वाक्य के लिए सही कहानी पर टैप करिए।"
        (data.idle_vo), again after every further 14 s of quiet (as G3/G4); stops once the answer is shown or picked */
     let quietAt = performance.now(), lastTick = quietAt;

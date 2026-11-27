@@ -280,6 +280,7 @@
       "data": {
         "story_vo": "vo_p1_story",
         "q_vo": "vo_build_q",
+        "demo": true,
         "eq": [
           {
             "slot": "num",

@@ -3553,3 +3553,13 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 @keyframes smRvUp{0%{opacity:0;translate:0 18px;}100%{opacity:1;translate:0 0;}}
 .sm-parch .sm-tile.sm-rv.in.idle{animation:smIdleQ 1.1s ease-in-out 2;}
 .sm-parch .sm-tray.sm-rv.in.sm-gone{opacity:0;scale:.82;pointer-events:none;animation:none;transition:opacity .35s ease,scale .35s ease;}   /* (the answer box goes once the answers are in) */
+
+/* (QA 2026-11-27) the hint pictures show their counts again, changing with each object that moves: Golu's and Dadi's
+   balloons (G3), Dadi's laddoos (G4), the bananas in the basket (P1), the boys, the girls and then the whole class (P2) */
+.sm-bp-card .sm-bp-lbl{display:block;}
+.sm-bb-col{display:flex;flex-direction:column;align-items:center;gap:14px;}
+.sm-bb-lbl{display:block;--t:#FFF1CC;--ink:#7A4B0E;}
+.sm-bp-lbl{font-variant-numeric:tabular-nums;}
+.sm-cr-lbl b{font-variant-numeric:tabular-nums;}
+.sm-cr-side.room .sm-cr-lbl{min-width:64px;text-align:center;}
+.sm-cr-side.room .sm-cr-lbl.tot{padding:2px 22px;border-radius:999px;background:var(--ui-ok-bg);color:#0B7A2C;box-shadow:0 0 0 3px var(--ui-ok);}
