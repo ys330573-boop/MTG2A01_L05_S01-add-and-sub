@@ -4889,12 +4889,12 @@ const LK = {
   FAR:30, NEAR:.42, PROP_FAR:15,             // the farthest water / parapet drawn, nearest parapet, the farthest pavilion
   CH:{ u:3.2, sp:5, ph:[1.7, 4.2], h:1.95 },                 // pavilions: out from the middle, every sp, phases left / right, height
   LO:{ u:[-2.1, 2.15, -4.7, 4.6], sp:5, ph:[.55, 3.05, 2.4, 4.85], h:.4 },   // lotus clusters
-  PAL_W:640, HILL_W:2000,
+  PAL_W:500, HILL_W:2000,      // (user 2026-11-30: the palace a little smaller - it no longer runs off the top of the screen)
   SKY_TOP:"#4bc6f1", HAZE:"254,242,213",
   SUN:{ x:1095, y:92, w:260 },
   CLOUDS:[ { i:1, x0:80,   y:40,  k:.62, v:7 }, { i:3, x0:820,  y:118, k:.5,  v:5 }, { i:2, x0:1420, y:22,  k:.58, v:6 },
            { i:4, x0:2050, y:150, k:.42, v:4.5 }, { i:5, x0:430, y:196, k:.36, v:3.5 } ],
-  BIRDS:[ { x0:0, y:150, k:.42, v:62, ph:0 }, { x0:58, y:178, k:.34, v:62, ph:2 }, { x0:-40, y:196, k:.3, v:62, ph:4 } ],
+  BIRDS:[ { x0:0, y:96, k:.22, v:62, ph:0 }, { x0:44, y:112, k:.18, v:62, ph:2 }, { x0:-30, y:124, k:.16, v:62, ph:4 } ],   // (user 2026-11-30: small, far birds)
   TW:[ [-1.9, 1.1], [2.0, 2.3], [-3.9, 3.4], [4.1, .4], [-5.6, 4.5], [5.2, 2.9], [-2.4, 3.9], [2.6, 4.7], [-4.4, .2], [3.7, 1.6] ]
 };
 const LK_CAM0 = { dy:0, h:1, X:0, roll:0 };
@@ -5304,7 +5304,7 @@ function smRunner(o){
     // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture):
     // the sky, hills and palace on the bottom canvas, the floor by the GPU, the haze, twinkles, pavilions and lotus on top
     if(o.finale){ const g = Math.pow(Math.min(1, s / LEN), 1.6) + (phase === "approach" || phase === "light" ? Math.min(1, phaseT / 1400) * .25 : 0);
-      cam.palW = LK.PAL_W * (1 + 1.45 * g); cam.palDy = 150 * g; }
+      cam.palW = 640 * (1 + 1.45 * g) - (640 - LK.PAL_W) * Math.max(0, 1 - g); cam.palDy = 150 * g; }   // (it ends as big as before: the hall's handoff is unchanged)
     P = lkProj(cam);
     const lc = lkNow(), gok = glr && glr.ok;
     lkSky(sky, lc, cam); if(!gok) lkGround(sky, s, lc, kpx, cam, { props:false, haze:false, twinkle:false });
@@ -5864,7 +5864,7 @@ SlideModules.STORY_FILL = {
     // he comes in with the panel and goes when it rolls up (style.css .sm-door-buddy, shown by .focus)
     // he talks (the lip-moving clip) while a voice-over plays and rests with his beak closed when it is quiet
     // (user 2026-11-23) Swiftie stands beside the word problem again - quietly: no voice-over, she does not talk
-    { const bud = smEl("img", "sm-door-buddy"); bud.src = SW_PAL.still; bud.alt = ""; bud.draggable = false; wrap.appendChild(bud); }
+    // (user 2026-11-30) no Swiftie beside the panel any more: she stays small at the gate, and the panel fills the screen
     // [cinematic] the gate and Swiftie sit in the camera layer (the ribbon stays put); after the intro Swiftie is already
     // at the gate with the camera in close, else he starts at the near left with the whole hall in view
     const cam = smEl("div", "sm-cam"); left.appendChild(cam); cam.appendChild(door); cam.appendChild(sw);
