@@ -6032,11 +6032,19 @@ SlideModules.STORY_FILL = {
     const free = smReplay((done) => done());
     const endIntro = smOnce(() => { free(); sents.forEach(x => x.classList.remove("hl-sent")); blanks.forEach(b => b.classList.remove("pulse")); smUnlit(eqc); setSwMood("point"); markActive(); });
     let busyTap = false;
+    /* (user 2026-12-01) on every gate a tap on an empty box speaks the question of its line (box_vo: "सीमा के पास शुरू
+       में कितनी टॉफियाँ थीं?", "पुस्तकालय में शुरू में कितनी किताबें थीं?" ...) while that line is lit */
+    const boxVo = Array.isArray(d.box_vo) ? d.box_vo : null;
     blanks.forEach(b => b.addEventListener("click", () => {
       if(state.locked || staging || b._val) return;
       endIntro();
       if(d.mode === "tap"){ active = blanks.indexOf(b); markActive(); }
       b.classList.add("ask"); setTimeout(() => b.classList.remove("ask"), 900);
+      if(boxVo && boxVo[b._i]){
+        const line = b.closest(".sm-sent");
+        sents.forEach(x => x.classList.toggle("hl-sent", x === line));
+        smPlay(boxVo[b._i], [], () => { if(line) line.classList.remove("hl-sent"); });
+      }
     }));
     tiles.forEach(tile => {
       if(d.mode === "drag") smDraggable(tile, {
