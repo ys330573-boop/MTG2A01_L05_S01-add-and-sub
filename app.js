@@ -4908,9 +4908,10 @@ const LK = {
   PT:5, WT:2.5,                  // track length of one causeway tile (two slabs) and of one water tile (also across)
   PAR_H:1 / 6, PAR_T:.5,         // the parapet's height and the track length of one parapet tile (three arches)
   FAR:30, NEAR:.42, PROP_FAR:15,             // the farthest water / parapet drawn, nearest parapet, the farthest pavilion
-  CH:{ u:3.2, sp:5, ph:[1.7, 4.2], h:1.95 },                 // pavilions: out from the middle, every sp, phases left / right, height
+  CH:{ u:3.7, sp:7.5, ph:[1.7, 4.2], h:1.4 },                // pavilions: out from the middle, every sp, phases left / right, height
+                                                              // (user 2026-12-01: fewer, smaller and further out - sp must divide PR.LEN)
   LO:{ u:[-2.1, 2.15, -4.7, 4.6], sp:5, ph:[.55, 3.05, 2.4, 4.85], h:.4 },   // lotus clusters
-  PAL_W:500, HILL_W:2000,      // (user 2026-11-30: the palace a little smaller - it no longer runs off the top of the screen)
+  PAL_W:240, HILL_W:2000,      // (user 2026-12-01: the palace much smaller - far away, so the eye goes to the gate)
   SKY_TOP:"#4bc6f1", HAZE:"254,242,213",
   SUN:{ x:1095, y:92, w:260 },
   CLOUDS:[ { i:1, x0:80,   y:40,  k:.62, v:7 }, { i:3, x0:820,  y:118, k:.5,  v:5 }, { i:2, x0:1420, y:22,  k:.58, v:6 },
@@ -5344,7 +5345,8 @@ function smRunner(o){
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
       if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));
       else if(e.far) ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 6));   // (the gate just passed, as the camera goes through it)
-      if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const h = PR.DOOR_H * f, w = h * 419 / 600 * DOOR_SX, x = xAt(0, t) - w / 2, a = ctx.globalAlpha, top = y - h * e.db;   // (its shadow and reflection, as on the gate page)
+      if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const big = e.far ? 1 + .35 * Math.max(0, Math.min(1, (t - PR.T_DOOR) / 6)) : 1;   // (user 2026-12-01)
+        const h = PR.DOOR_H * f * big, w = h * 419 / 600 * DOOR_SX, x = xAt(0, t) - w / 2, a = ctx.globalAlpha, top = y - h * e.db;   // (its shadow and reflection, as on the gate page)
         ctx.fillStyle = "rgba(60,30,40,.3)"; ctx.beginPath(); ctx.ellipse(x + w / 2, y, w * .46, h * .035, 0, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.beginPath(); ctx.rect(x - 4, y, w + 8, h * .32); ctx.clip(); ctx.globalAlpha = a * .14;
         ctx.translate(0, 2 * y); ctx.scale(1, -1); ctx.drawImage(doorImg, x, top, w, h); ctx.restore(); ctx.globalAlpha = a;
@@ -5877,8 +5879,10 @@ SlideModules.STORY_FILL = {
     // (the gate tracker is not shown any more - user 2026-11-17; markGateDone still keeps it up to date, off screen)
     const markGateDone = () => { const g = track.children[gi]; if(g){ g.classList.remove("now"); g.classList.add("done", "pop"); } if(gi === gates.length - 1) track.classList.add("all"); };
     // the gate side spans the whole stage (its ribbon, the far gate at the end of the carpet and Swiftie sit at stage spots); the scroll centres
-    { let x = 0, y = 0; for(let e = wrap; e && e !== $("stage"); e = e.offsetParent){ x += e.offsetLeft; y += e.offsetTop; }
-      left.style.left = -x + "px"; left.style.top = -y + "px"; wrap.classList.add("staged"); }
+    // (user 2026-12-01 "the screen shakes at the gate") .staged FIRST: it widens the panel, which moves the wrap - measured
+    // before it, the gate and Swiftie sat 32px off the runner's picture and jumped when the run dissolved into this page
+    { wrap.classList.add("staged"); const r = smRect(wrap);   // (its real, sub-pixel place: offsetLeft rounds 31.5 to 32)
+      left.style.left = -r.x + "px"; left.style.top = -r.y + "px"; }
     parch.classList.add("rolled", "away");
     const sw = left.querySelector(".sm-door-sw"), door = left.querySelector(".sm-door2"), glow = left.querySelector(".dr-glow"), hall = () => document.getElementById("smPalaceBg");
     // [door layout] while the puzzle panel is open it stands on the right and Swiftie (big) on the left;
