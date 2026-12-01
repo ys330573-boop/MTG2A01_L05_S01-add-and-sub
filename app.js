@@ -3829,7 +3829,7 @@ function smBalloonGift(cfg, card, alive, close, sync){
    ("लड़के और लड़कियों को मिलाकर कुल बच्चे ..."): the boys' box comes in on "लड़के", the girls' on "लड़कियों"; on "मिलाकर"
    the two boxes slide together until they touch, their walls melt into one box (blue + pink -> one soft purple box), the
    box reshapes to its final size while the children themselves move into it in rows of ten - boys on top, girls under
-   them - its count going up as each child sits, ending as "70 बच्चे"; once the voice is over the hint closes. Without a
+   them - the merged box is titled just "बच्चे" (no number on it, user 2026-12-01); once the voice is over the hint closes. Without a
    VO (no sync) the same steps run on their own timing. */
 function smClassroom(cfg, card, alive, close, sync){
   const box = (k, lbl, inner) => `<div class="sm-cr-side ${k}"><div class="sm-cr-lbl">${lbl}</div>${inner}</div>`;
@@ -3839,12 +3839,12 @@ function smClassroom(cfg, card, alive, close, sync){
   card.innerHTML = `<div class="sm-cr-shell"></div><div class="sm-cr">` +
     box("boys", `<b>${cfg.a}</b> लड़के`, smGroup(cfg.kind, cfg.a, { cols:10, cls:"ga" })) +
     box("girls", `<b>${cfg.b}</b> लड़कियाँ`, smGroup(cfg.kindB, cfg.b, { cols:10, cls:"gb" })) + `</div>` +
-    `<div class="sm-cr-mbox"><div class="sm-cr-lbl"></div>${seats}</div>`;
+    `<div class="sm-cr-mbox"><div class="sm-cr-lbl">बच्चे</div>${seats}</div>`   // (user 2026-12-01: no number on it - no count, no "70");
   const $$ = s => [...card.querySelectorAll(s)];
   const boys = card.querySelector(".sm-cr-side.boys"), girls = card.querySelector(".sm-cr-side.girls");
   const shell = card.querySelector(".sm-cr-shell"), mbox = card.querySelector(".sm-cr-mbox");
   const kids = $$(".ga .sm-it").concat($$(".gb .sm-it")), places = $$(".sm-cr-mbox .sm-it");
-  const mLbl = mbox.querySelector(".sm-cr-lbl"); let rv = 0;
+  const mLbl = mbox.querySelector(".sm-cr-lbl");
   // the card keeps room for the merged box from the start, so nothing jumps when it grows
   card.style.minHeight = Math.ceil(mbox.offsetHeight + 96) + "px";
   [boys, girls].forEach(b => b.style.visibility = "hidden");
@@ -3887,7 +3887,6 @@ function smClassroom(cfg, card, alive, close, sync){
             el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${dx * .5}px,${dy * .5 - 18}px)`, offset:.5 }, { transform:`translate(${dx}px,${dy}px)` }],
               { duration:MS, easing:"cubic-bezier(.45,.05,.25,1)", fill:"forwards" }).onfinish = () => {
                 if(!alive()) return; places[i].classList.add("in"); el.style.visibility = "hidden"; if(i % 6 === 0) sfxPop(i);
-                rv++; mLbl.innerHTML = rv === kids.length ? `<b>${rv}</b> बच्चे` : `<b>${rv}</b>`;
               };
           }, 40 + i * STAG));
           // 4. everyone is in: the total, a glow, and the hint can close once the voice is over
