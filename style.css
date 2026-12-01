@@ -3580,3 +3580,19 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
 .sm-doorwrap.staged .sm-parch .sm-blank.filled{font-size:inherit;}
 .sm-doorwrap.staged .sm-tray.parch{margin-top:34px;gap:52px;padding:16px 44px;border-radius:30px;}
 .sm-doorwrap.staged .sm-tray.parch .sm-tile{width:172px;height:118px;font-size:76px;border-radius:24px;border-width:3px;}
+
+/* ==================== [checklist 2026-12-01] HTML self-review checklist ====================
+   1. the title screen's speaker is 70px (was 58px); it grows up and to the left so it stays at Swiftie's foot
+   2. the speaker replays the greeting -> the Play button is disabled at once: shown greyed, untappable, no pulse
+      (.sg-held, app.js holdStart) until the line is over
+   3. the Next button is SHOWN disabled (greyed, untappable, no pulse) while the voice-over plays, instead of hidden;
+      it turns gold and pulses when the screen is done. This replaces review 2026-10-05's "hide the disabled button"
+      for Next only - the Play button still first appears after the greeting. */
+.sg-vo{width:70px !important;height:70px !important;left:90px;bottom:-16px;}
+.sg-btn.sg-held{pointer-events:none !important;cursor:default;animation:none !important;
+  opacity:.55;filter:grayscale(.75);transition:opacity .18s ease, filter .18s ease;}
+.sg-btn.sg-held::before{animation:none !important;}
+.nav-btn:not(.active),.stage .nav-btn:not(.active){visibility:visible !important;pointer-events:none !important;cursor:default;
+  animation:none !important;scale:1 !important;opacity:.45;filter:grayscale(.75);transition:opacity .18s ease, filter .18s ease;}
+/* the title screen (and the loader under it) has no Next at all - only the Play button */
+body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !important;}

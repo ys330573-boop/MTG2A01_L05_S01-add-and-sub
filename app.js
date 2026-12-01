@@ -3108,7 +3108,7 @@ const SlideModules = {
       SwiftPAL.emit("mastery_score", { value: masteryScore, hits: state.masteryHits, attempts: state.masteryAttempts });
       SwiftPAL.emit("lesson_completed", { skill_code: CARD.skill_code, total_signals: SwiftPAL.signals.length });
       runValidator();
-      setNavActive(false);
+      setNavActive(false); $("navBtn").style.display = "none";   // (checklist 2026-12-01: a disabled Next now shows grey - the end screen has its own → button, so no Next here at all)
       // "आगे बढ़ें" appears only AFTER the celebration VO finishes
       const eb = $("endBtn"); eb.classList.remove("show");
       state.endBtnPending = true;
@@ -6622,8 +6622,9 @@ function boot(){
     b.classList.toggle("sg-waiting", !ready);
     b.setAttribute("aria-disabled", ready ? "false" : "true");
     if(img) img.src = ready ? "assets/btn-play-round.svg" : "assets/btn-play-round-waiting.svg";
+    const held = b.classList.contains("sg-held"); b.classList.remove("sg-held");
     if(!ready){ disarmStartPulse(); b.classList.remove("sg-pop"); return; }
-    if(!was){ b.classList.remove("sg-pop"); void b.offsetWidth; b.classList.add("sg-pop");
+    if(!was || held){ b.classList.remove("sg-pop"); void b.offsetWidth; b.classList.add("sg-pop");
       setTimeout(()=> b.classList.remove("sg-pop"), 900); }
     armStartPulse();
   };
@@ -6632,8 +6633,14 @@ function boot(){
   const releaseStart = (force)=>{ if(!force && !window.__sgIntroDone){ _releasePending = true; return; }
     clearTimeout(_startWatchT); _releasePending = false; if(onLandingNow()) setStartBtnReady(true); };
   document.addEventListener("sg-intro-done", ()=>{ if(_releasePending) releaseStart(); });
+  /* [checklist 2026-12-01] the speaker replays the greeting: the Play button is disabled AT ONCE - it stays in place,
+     greyed (.sg-held), takes no tap and stops pulsing - and wakes up again (pop + pulse) when the line is over */
+  const holdStart = ()=>{ const b = $("sgBtn"); if(!b || startWaiting()) return;
+    disarmStartPulse(); b.classList.remove("sg-pop"); b.classList.add("sg-held"); b.setAttribute("aria-disabled", "true");
+    const img = b.querySelector("img"); if(img) img.src = "assets/btn-play-round-waiting.svg"; };
   const playLanding = ()=>{
     if(!onLandingNow()) return;
+    holdStart();
     document.dispatchEvent(new Event("sg-greeting-start"));
     clearTimeout(_startWatchT); _startWatchT = setTimeout(()=> releaseStart(true), 18000);
     play(landSrc, ()=>{});
@@ -6641,7 +6648,7 @@ function boot(){
     if(el) el.addEventListener("ended", ()=>{ _greetingHeard = true; releaseStart(); }, { once:true });
     else { _greetingHeard = true; releaseStart(); }
   };
-  window.addEventListener("pointerdown", ()=>{ if(onLandingNow() && !startWaiting()) armStartPulse(); }, true);
+  window.addEventListener("pointerdown", ()=>{ const b = $("sgBtn"); if(onLandingNow() && !startWaiting() && !(b && b.classList.contains("sg-held"))) armStartPulse(); }, true);
   const sgVo = $("sgVo"); if(sgVo) sgVo.onclick = (e)=>{ e.stopPropagation(); if(!isPlaying && !speakerBusy()) playLanding(); };
   /* ---- [landing mascot player] the waving Swiftee drawn on a canvas where the browser can decode the clip itself (no
      frame blinks); the plain <img> otherwise. Verbatim from the reference shell. ---- */
@@ -6730,7 +6737,7 @@ function boot(){
 
   $("sgBtn").onclick = ()=>{
     if(startWaiting()){ if(!_greetingHeard && !isPlaying) playLanding(); return; }
-    if(_starting) return;
+    if(_starting || $("sgBtn").classList.contains("sg-held")) return;
     _starting = true;
     disarmStartPulse(); clearTimeout(_startWatchT);
     stopAudio();          // silence the landing greeting BEFORE slide 0 speaks (no VO overlap)
