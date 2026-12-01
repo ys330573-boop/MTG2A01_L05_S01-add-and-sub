@@ -3825,56 +3825,78 @@ function smBalloonGift(cfg, card, alive, close, sync){
   } else { smLater(alive, 1300, dadiIn); smLater(alive, 2000, give); }
 }
 
-/* [P2 hint] three boxes, no numbers: the boys' box, the girls' box and the classroom (blackboard, floor, empty places in
-   rows of ten). In step with the hint VO ("लड़के और लड़कियों को मिलाकर कुल बच्चे ..."): the boys' box comes in on
-   "लड़के", the girls' on "लड़कियों", on "मिलाकर" the children themselves walk over into the classroom - boys first,
-   then girls; the classroom glows on "बच्चे"; then the two boxes leave, the classroom comes to the middle, and once
-   the voice is over the hint closes. Without a VO (no sync) the same steps run on their own timing. */
+/* [P2 hint] (user 2026-12-01) TWO boxes that become ONE - no third "classroom" box. In step with the hint VO
+   ("लड़के और लड़कियों को मिलाकर कुल बच्चे ..."): the boys' box comes in on "लड़के", the girls' on "लड़कियों"; on "मिलाकर"
+   the two boxes slide together until they touch, their walls melt into one box (blue + pink -> one soft purple box), the
+   box reshapes to its final size while the children themselves move into it in rows of ten - boys on top, girls under
+   them - its count going up as each child sits, ending as "70 बच्चे"; once the voice is over the hint closes. Without a
+   VO (no sync) the same steps run on their own timing. */
 function smClassroom(cfg, card, alive, close, sync){
   const box = (k, lbl, inner) => `<div class="sm-cr-side ${k}"><div class="sm-cr-lbl">${lbl}</div>${inner}</div>`;
   const seats = smGroup(cfg.kind, cfg.a, { cols:10, cls:"seat" }).replace(/<\/div>$/, "") +
                 smGroup(cfg.kindB, cfg.b, { cols:10 }).replace(/^<div[^>]*>/, "");
   card.classList.add("sm-cr-card");
-  card.innerHTML = `<div class="sm-cr">` +
+  card.innerHTML = `<div class="sm-cr-shell"></div><div class="sm-cr">` +
     box("boys", `<b>${cfg.a}</b> लड़के`, smGroup(cfg.kind, cfg.a, { cols:10, cls:"ga" })) +
-    box("girls", `<b>${cfg.b}</b> लड़कियाँ`, smGroup(cfg.kindB, cfg.b, { cols:10, cls:"gb" })) +
-    box("room", "कक्षा", `<div class="sm-cr-board"></div><div class="sm-cr-floor">${seats}</div>`) + `</div>`;
+    box("girls", `<b>${cfg.b}</b> लड़कियाँ`, smGroup(cfg.kindB, cfg.b, { cols:10, cls:"gb" })) + `</div>` +
+    `<div class="sm-cr-mbox"><div class="sm-cr-lbl"></div>${seats}</div>`;
   const $$ = s => [...card.querySelectorAll(s)];
-  const boys = card.querySelector(".sm-cr-side.boys"), girls = card.querySelector(".sm-cr-side.girls"), room = card.querySelector(".sm-cr-side.room");
-  const kids = $$(".ga .sm-it").concat($$(".gb .sm-it")), places = $$(".sm-cr-floor .sm-it");
-  // (QA 2026-11-27) the classroom's count: it goes up with each child that sits down, and ends as the one total
-  const rLbl = room.querySelector(".sm-cr-lbl"); let rv = 0;
-  places.forEach(p => p.classList.add("slot"));
+  const boys = card.querySelector(".sm-cr-side.boys"), girls = card.querySelector(".sm-cr-side.girls");
+  const shell = card.querySelector(".sm-cr-shell"), mbox = card.querySelector(".sm-cr-mbox");
+  const kids = $$(".ga .sm-it").concat($$(".gb .sm-it")), places = $$(".sm-cr-mbox .sm-it");
+  const mLbl = mbox.querySelector(".sm-cr-lbl"); let rv = 0;
+  // the card keeps room for the merged box from the start, so nothing jumps when it grows
+  card.style.minHeight = Math.ceil(mbox.offsetHeight + 96) + "px";
   [boys, girls].forEach(b => b.style.visibility = "hidden");
   const show = (b) => { b.style.visibility = ""; sfxPop(3);
     b.animate([{ opacity:0, transform:"translateY(24px) scale(.94)" }, { opacity:1, transform:"none" }], { duration:480, easing:"cubic-bezier(.3,.8,.3,1)" }); };
   const boysIn = smOnce(() => show(boys)), girlsIn = smOnce(() => { boysIn(); show(girls); });
   let voOver = !sync, moved = false;
   const tryClose = () => { if(voOver && moved) smLater(alive, 1000, close); };
-  const glow = smOnce(() => room.classList.add("lit"));
+  const glow = smOnce(() => shell.classList.add("lit"));
+  // a rect in the card's own (padding-box) coordinates, for the absolutely placed shell
+  const inCard = (r) => { const c = smRect(card); return { x:r.x - c.x - card.clientLeft, y:r.y - c.y - card.clientTop, w:r.w, h:r.h }; };
+  const place = (el, r) => Object.assign(el.style, { left:r.x + "px", top:r.y + "px", width:r.w + "px", height:r.h + "px" });
   const go = smOnce(() => { girlsIn();
-    smLater(alive, 500, () => {
+    smLater(alive, 560, () => {
+      // 1. the two boxes slide together until their walls meet
+      const B = smRect(boys), G = smRect(girls), d = Math.max(0, (G.x - (B.x + B.w)) / 2) + 2, SLIDE = 620;
       sfxWhoosh();
-      const STAG = 30, MS = 850;
-      kids.forEach((el, i) => setTimeout(() => {
-        if(!alive()) return;
-        const a = smRect(el), z = smRect(places[i]), dx = z.x - a.x, dy = z.y - a.y;
-        el.style.position = "relative"; el.style.zIndex = "6";
-        el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${dx * .5}px,${dy * .5 - 40}px) scale(1.1)`, offset:.5 }, { transform:`translate(${dx}px,${dy}px)` }],
-          { duration:MS, easing:"cubic-bezier(.45,.05,.3,1)", fill:"forwards" }).onfinish = () => {
-            if(!alive()) return; places[i].classList.remove("slot"); el.style.visibility = "hidden"; if(i % 4 === 0) sfxPop(i);
-            rv++; rLbl.innerHTML = rv === kids.length ? `<b>${rv}</b> बच्चे` : `<b>${rv}</b>`;
-          };
-      }, i * STAG));
-      // everyone is in the classroom: the two boxes go, the classroom comes to the middle
-      smLater(alive, (kids.length - 1) * STAG + MS + 300, () => {
-        glow(); rLbl.classList.add("tot");
-        rLbl.animate([{ scale:"1" }, { scale:"1.25" }, { scale:"1" }], { duration:500, easing:"ease-out" });
-        [boys, girls].forEach(b => b.animate([{ opacity:1, transform:"none" }, { opacity:0, transform:"translateY(20px) scale(.9)" }], { duration:450, easing:"ease-in", fill:"forwards" }));
-        smLater(alive, 500, () => {
-          const c = smRect(card), r = smRect(room), dx = (c.x + c.w / 2) - (r.x + r.w / 2);
-          room.animate([{ transform:"translateX(0)" }, { transform:`translateX(${dx}px)` }], { duration:700, easing:"cubic-bezier(.3,.8,.3,1)", fill:"forwards" });
-          smLater(alive, 700, () => { moved = true; tryClose(); });
+      boys.animate([{ transform:"translateX(0)" }, { transform:`translateX(${d}px)` }], { duration:SLIDE, easing:"cubic-bezier(.5,0,.25,1)", fill:"forwards" });
+      girls.animate([{ transform:"translateX(0)" }, { transform:`translateX(${-d}px)` }], { duration:SLIDE, easing:"cubic-bezier(.5,0,.25,1)", fill:"forwards" });
+      smLater(alive, SLIDE, () => {
+        // 2. the walls melt: one shell (blue -> pink) takes the place of both boxes, their labels fade out
+        const B2 = smRect(boys), G2 = smRect(girls), top = Math.min(B2.y, G2.y), bot = Math.max(B2.y + B2.h, G2.y + G2.h);
+        const U = inCard({ x:B2.x, y:top, w:G2.x + G2.w - B2.x, h:bot - top });
+        place(shell, U); shell.classList.add("on"); sfxPop(5);
+        shell.animate([{ scale:"1" }, { scale:"1.025" }, { scale:"1" }], { duration:420, easing:"ease-out" });
+        boys.classList.add("melt"); girls.classList.add("melt");
+        smLater(alive, 380, () => {
+          // 3. the one box takes its final shape and colour while the children move into it in rows of ten
+          const F = inCard(smRect(mbox)), MORPH = 1050;
+          shell.classList.add("mixed");
+          shell.animate([{ left:U.x + "px", top:U.y + "px", width:U.w + "px", height:U.h + "px" },
+                         { left:F.x + "px", top:F.y + "px", width:F.w + "px", height:F.h + "px" }],
+            { duration:MORPH, delay:160, easing:"cubic-bezier(.45,.05,.25,1)", fill:"both" });   // (a beat behind the children, so they are inside before it closes in)
+          smLater(alive, MORPH * .45, () => mLbl.classList.add("on"));
+          const STAG = 5, MS = 980;   // all the children move with the box as it reshapes, so nobody hangs outside it
+          kids.forEach((el, i) => setTimeout(() => {
+            if(!alive()) return;
+            const a = smRect(el), z = smRect(places[i]), dx = z.x - a.x, dy = z.y - a.y;
+            el.style.position = "relative"; el.style.zIndex = "6";
+            el.animate([{ transform:"translate(0,0)" }, { transform:`translate(${dx * .5}px,${dy * .5 - 18}px)`, offset:.5 }, { transform:`translate(${dx}px,${dy}px)` }],
+              { duration:MS, easing:"cubic-bezier(.45,.05,.25,1)", fill:"forwards" }).onfinish = () => {
+                if(!alive()) return; places[i].classList.add("in"); el.style.visibility = "hidden"; if(i % 6 === 0) sfxPop(i);
+                rv++; mLbl.innerHTML = rv === kids.length ? `<b>${rv}</b> बच्चे` : `<b>${rv}</b>`;
+              };
+          }, 40 + i * STAG));
+          // 4. everyone is in: the total, a glow, and the hint can close once the voice is over
+          smLater(alive, 40 + (kids.length - 1) * STAG + MS + 200, () => {
+            [boys, girls].forEach(b => b.style.visibility = "hidden");
+            glow(); mLbl.classList.add("tot");
+            mLbl.animate([{ scale:"1" }, { scale:"1.25" }, { scale:"1" }], { duration:500, easing:"ease-out" });
+            smLater(alive, 600, () => { moved = true; tryClose(); });
+          });
         });
       });
     });
@@ -4391,7 +4413,7 @@ SlideModules.SIGN_DRAG = {
     const place = (tile, viaReveal) => {
       endIntro(); state.locked = true; stopNudge(); idleStop();
       zone.classList.add("filled", smTokCls(d.answer).split(" ")[1]); zone.textContent = d.answer;
-      tile.classList.add("used"); tile.classList.remove("pulse", "faded");
+      tile.classList.add("used"); tile.classList.remove("pulse", "faded", "reveal");
       /* the other sign leaves the tray: it eases down a little, shrinks and fades out from however it looks now (a faded one
          stays faded - no flash back to full colour), then stays hidden in its place so nothing in the layout moves */
       tiles.forEach(t => {
@@ -4422,7 +4444,7 @@ SlideModules.SIGN_DRAG = {
         SwiftPAL.emit("answer_revealed", { slide_id:slide.id, phase:slide.phase, attempts:state.attempts });
         /* (QA 2026-11-27) its line first (G1: "सवारियाँ बढ़ गईं, इसलिए हम जोड़ करेंगे।"); only once it is over does the other sign
            fade and the right one pulse, and the hand comes when a tap can be taken (the speaker has settled) */
-        const showIt = () => { tiles.forEach(t => { if(t !== right) t.classList.add("faded"); }); right.classList.add("pulse"); };
+        const showIt = () => { tiles.forEach(t => { if(t !== right) t.classList.add("faded"); }); right.classList.add("pulse", "reveal"); };
         if(d.wa2_vo){ busyHint = true; smPlay(d.wa2_vo, [], () => {});
           smWhen(alive, () => !isPlaying, () => { busyHint = false; showIt(); smWhen(alive, () => !speakerBusy(), () => smRevealHand(right, 0)); }); }
         else { showIt(); smRevealHand(right); }

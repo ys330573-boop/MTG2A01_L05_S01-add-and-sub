@@ -3596,3 +3596,38 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
   animation:none !important;scale:1 !important;opacity:.45;filter:grayscale(.75);transition:opacity .18s ease, filter .18s ease;}
 /* the title screen (and the loader under it) has no Next at all - only the Play button */
 body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !important;}
+
+/* ==================== [P2 hint: two boxes become one] (user 2026-12-01) ====================
+   no classroom box: the boys' and girls' boxes slide together, their walls melt into one shell (blue -> pink, then one
+   soft purple), and the shell reshapes into the merged box (.sm-cr-mbox: rows of ten, boys over girls) as the children
+   move in. The shell is chrome only (behind); the merged box's places stay hidden until a child lands on each. */
+.sm-anim-card.sm-cr-card{position:relative;}
+.sm-cr-card .sm-cr{gap:64px;position:relative;z-index:3;}
+.sm-cr-card .sm-cr-side{position:relative;transition:background-color .4s ease,border-color .4s ease,box-shadow .4s ease;}
+.sm-cr-card .sm-cr-side .sm-cr-lbl{transition:opacity .3s ease;}
+.sm-cr-card .sm-cr-side.melt{background-color:transparent !important;border-color:transparent !important;box-shadow:none !important;}
+.sm-cr-card .sm-cr-side.melt .sm-cr-lbl{opacity:0;}
+.sm-cr-shell{position:absolute;z-index:1;box-sizing:border-box;border:4px solid #B9A2EC;border-radius:24px;pointer-events:none;
+  background:linear-gradient(90deg,#EEF5FF 0%,#EEF5FF 38%,#FFF0F7 62%,#FFF0F7 100%);opacity:0;transition:opacity .3s ease,border-color .4s ease,box-shadow .4s ease;}
+.sm-cr-shell.on{opacity:1;}
+.sm-cr-shell::after{content:"";position:absolute;inset:0;border-radius:20px;background:#F6F1FF;opacity:0;transition:opacity .8s ease;}
+.sm-cr-shell.mixed::after{opacity:1;}
+.sm-cr-shell.lit{border-color:#FFB800;box-shadow:0 0 0 6px rgba(255,200,0,.42),0 0 26px rgba(255,190,0,.55);}
+.sm-cr-mbox{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:2;box-sizing:border-box;display:flex;flex-direction:column;
+  align-items:center;gap:10px;padding:12px 14px 16px;border:4px solid transparent;pointer-events:none;}
+.sm-cr-mbox .sm-it{visibility:hidden;}
+.sm-cr-mbox .sm-it.in{visibility:visible;}
+.sm-cr-mbox .sm-cr-lbl{min-width:64px;min-height:38px;text-align:center;opacity:0;transition:opacity .3s ease;}
+.sm-cr-mbox .sm-cr-lbl.on{opacity:1;}
+.sm-cr-mbox .sm-cr-lbl.tot{padding:2px 22px;border-radius:999px;background:var(--ui-ok-bg);color:#0B7A2C;box-shadow:0 0 0 3px var(--ui-ok);}
+@media (prefers-reduced-motion:reduce){ .sm-cr-shell,.sm-cr-shell::after,.sm-cr-card .sm-cr-side{transition:none;} }
+
+/* [answer reveal: pulse + glow] (user 2026-12-01) wherever the answer is revealed (the last hint layer: G1/G2 sign, G3/G4
+   sentence, P1/P2 card, D1-D3 gate card) it PULSES and GLOWS together - a soft green halo that breathes with the beat.
+   (P3/P4's story card already had its pulse + gold glow; it keeps it.) */
+.sm-tile.reveal,.sm-opt.reveal,.sm-doorwrap.staged .sm-tray.parch .sm-tile.reveal{border-color:var(--ui-ok);
+  animation:smRevealPulse 1.15s cubic-bezier(.34,.62,.3,1) infinite,smRevealGlow 1.15s ease-in-out infinite;}
+@keyframes smRevealGlow{
+  0%,100%{box-shadow:0 4px 0 var(--ui-ledge),0 0 0 5px rgba(0,177,50,.24),0 0 10px rgba(0,177,50,.18);}
+  32%{box-shadow:0 4px 0 var(--ui-ledge),0 0 0 9px rgba(0,177,50,.38),0 0 30px rgba(0,177,50,.55);}}
+@media (prefers-reduced-motion:reduce){ .sm-tile.reveal,.sm-opt.reveal{animation:none;} }
