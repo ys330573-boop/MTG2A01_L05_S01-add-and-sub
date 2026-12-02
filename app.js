@@ -5838,11 +5838,11 @@ SlideModules.PALACE_SCENE = {
                light that bursts out of it; the treasure that spills out (.tr-loot); Swiftie as a sprite (point, dances) */
             `<div class="tr-chest2" role="button" aria-label="खज़ाना खोलो"><i class="tr-glow"></i>` +
               `<img class="trc-body" src="${TR_DIR}tr_chest_body.webp" alt="" draggable="false">` +
+              // (user 2026-12-02) no padlock: the closed lid is the dome alone; on the tap the chest OPENS frame by frame (the new
+              // art, tr_chest_open_frames: the lid swings up and stands open behind it, its wooden inside towards us)
+              `<img class="trc-lid" src="${TR_DIR}tr_chest_lid_top.webp" alt="" draggable="false">` +
+              `<i class="trc-anim"></i>` +
               `<img class="trc-burst" src="${TR_DIR}fx_chest_burst.webp" alt="" draggable="false">` +
-              `<img class="trc-lid" src="${TR_DIR}tr_chest_lid.webp" alt="" draggable="false">` +
-              // (user 2026-12-02) the open chest: the lid's dome swings back on its hinge and stays, the padlock hangs on the front
-              `<img class="trc-lidtop" src="${TR_DIR}tr_chest_lid_top.webp" alt="" draggable="false">` +
-              `<img class="trc-lock" src="${TR_DIR}tr_chest_lock.webp" alt="" draggable="false">` +
             `</div>` +
             `<div class="tr-loot"></div>` +
             `<i class="tr-swshadow"></i><img class="tr-swb" src="${smArt("sw_back")}" alt="" draggable="false"><canvas class="tr-sw"></canvas>` +
