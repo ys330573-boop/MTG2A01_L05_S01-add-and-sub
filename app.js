@@ -6137,11 +6137,9 @@ SlideModules.STORY_FILL = {
         if(!alive()) return;
         const bud = wrap.querySelector(".sm-door-buddy");
         if(bud) bud.animate([{ translate:"0 0", opacity:1 }, { translate:"-520px 0", opacity:0 }], { duration:900, easing:"cubic-bezier(.5,0,.75,0)", fill:"forwards" });
-        const pr = parch.getBoundingClientRect(), wide = Math.max(1, ...sents.map(x => { const rg = document.createRange(); rg.selectNodeContents(x); return rg.getBoundingClientRect().width; }));
-        const k = Math.max(1, Math.min(1.18, pr.width * .9 / wide));
-        const grow = (el, kk) => el.animate([{ scale:1 }, { scale:kk, offset:.25 }, { scale:kk, offset:.8 }, { scale:1 }], { duration:2400, easing:"cubic-bezier(.4,0,.3,1)" });
-        grow(eqc, 1.12); const z = grow(story, k);
-        z.onfinish = () => goOn();
+        // (user 2026-12-02) nothing grows any more (the zoom made the lines overlap): the solved sentence and story only glow
+        smFlash(eqc); smLater(alive, 350, () => sents.forEach((x, i) => smLater(alive, i * 250, () => smFlash(x))));
+        smLater(alive, 1900, goOn);
       };
       smLater(alive, rm ? 300 : 450, rm ? goOn : zoomUp);
     };
