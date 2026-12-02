@@ -3385,8 +3385,9 @@ body.sm-palace-page .slide-stage{overflow:visible;}
    page takes the pointer (no hover, no press/scale feedback, a plain cursor) until the line is over (body.spk-busy) */
 body.spk-busy .slide-stage, body.spk-busy .slide-stage *, body.spk-busy #navBtn{pointer-events:none !important;cursor:default !important;}
 
-/* [Next during replay] (user 2026-11-19) when the speaker replays the last line after the teaching sequence, the Next
-   button is shown disabled - no pulse, greyed like the speaker - and wakes up (pop + pulse again) once the line is over */
+/* [Next during replay] (user 2026-11-19; 2026-12-02 "as in the repo") once the Next button is on screen, a tap on the
+   speaker replays the last line: the speaker AND the Next button grey out (no pulse, no tap) while it plays, and when the
+   line is over both wake up again - the Next button with its pop, then its pulse (the animation restarts) */
 body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:none !important;scale:1 !important;
   opacity:.45 !important;filter:grayscale(.75) !important;transition:opacity .18s ease, filter .18s ease;}
 
@@ -3585,15 +3586,14 @@ body.spk-busy .nav-btn.active,body.spk-busy .stage .nav-btn.active{animation:non
    1. the title screen's speaker is 70px (was 58px); it grows up and to the left so it stays at Swiftie's foot
    2. the speaker replays the greeting -> the Play button is disabled at once: shown greyed, untappable, no pulse
       (.sg-held, app.js holdStart) until the line is over
-   3. the Next button is SHOWN disabled (greyed, untappable, no pulse) while the voice-over plays, instead of hidden;
-      it turns gold and pulses when the screen is done. This replaces review 2026-10-05's "hide the disabled button"
-      for Next only - the Play button still first appears after the greeting. */
+   3. (undone 2026-12-02 - the user wants Next on screen only when it is tappable) */
 .sg-vo{width:70px !important;height:70px !important;left:90px;bottom:-16px;}
 .sg-btn.sg-held{pointer-events:none !important;cursor:default;animation:none !important;
   opacity:.55;filter:grayscale(.75);transition:opacity .18s ease, filter .18s ease;}
 .sg-btn.sg-held::before{animation:none !important;}
-.nav-btn:not(.active),.stage .nav-btn:not(.active){visibility:visible !important;pointer-events:none !important;cursor:default;
-  animation:none !important;scale:1 !important;opacity:.45;filter:grayscale(.75);transition:opacity .18s ease, filter .18s ease;}
+/* (user 2026-12-02: point 3 undone) the Next button is on screen ONLY when it can be tapped: hidden while it waits (the
+   review 2026-10-05 rule above, line ~1749, stands again); while the speaker replays a line it is greyed (see [Next during
+   replay]: there it stays on screen, greyed, user 2026-12-02); it pops in and pulses once the teaching part is complete */
 /* the title screen (and the loader under it) has no Next at all - only the Play button */
 body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !important;}
 
