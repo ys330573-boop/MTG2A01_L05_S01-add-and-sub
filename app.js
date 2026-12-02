@@ -243,7 +243,7 @@ function stopAudio(){
       if(document.body && document.body.classList.contains("spk-busy") !== busy) document.body.classList.toggle("spk-busy", busy);
     }catch(e){}
   };
-  setInterval(tick, 80);
+  setInterval(tick, 80); tick();   // (once at once too: the speaker is never blue for the first 80 ms of a page load)
 })();
 const speakerBusy = ()=> document.body.classList.contains("spk-busy");
 /* (QA 2026-11-27) a page that talks in one long sequence with silent beats in it (T1/T2's worked example, P1's drag demo)
@@ -273,9 +273,23 @@ function voUrl(src){ return src && /assets\/Audio\/vo_/.test(src) ? src + (src.i
    note it here; a story / instruction text on the page that belongs to that clip is read along again (karaoke). */
 let lastVoSrc = null;
 function noteVo(src){ if(src && /assets\/Audio\/vo_/.test(src)) lastVoSrc = src.split("?")[0]; }
+/* [speaker = last VO, with its highlights] (user 2026-12-02) a page registers, per voice-over, how to say it again WITH
+   the highlights / animation it came with the first time (smVis: the karaoke, the numbers lighting, the hint picture, the
+   options coming in -> lit one by one ...). The speaker replays the last VO that way. A replay only shows - it never
+   answers, scores or moves the page on. The list is emptied on every page. */
+const _smVis = new Map();
+function smVis(id, run){ if(id && run) _smVis.set(id, run); return run; }
+// a short golden light on one thing on the page (a card, a box, the story) - in step with a replayed word
+function smFlash(el, k){
+  if(!el || !el.isConnected) return;
+  el.animate([{ scale:"1", filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" },
+              { scale:String(k || 1.08), filter:"drop-shadow(0 0 14px rgba(255,184,0,.95))", offset:.35 },
+              { scale:"1", filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" }], { duration:900, easing:"ease-out" });
+}
 function replayLastVo(){
   if(!lastVoSrc) return false;
   const m = lastVoSrc.match(/assets\/Audio\/(vo_[^/.]+)\.\w+$/), id = m && m[1];
+  if(id && _smVis.has(id)){ _smVis.get(id)(); return true; }
   if(id && CARD.assets && CARD.assets.audio_text && CARD.assets.audio_text[id]){
     const sent = document.querySelector(`#stage .sm-sent[data-vo="${id}"]`), box = sent && sent.parentElement;
     if(box){ smPlay(id, smKaraoke(box, id), () => smKaraokeClear(box)); return true; }
@@ -4093,7 +4107,7 @@ function smDoorHTML(color){
      marble; when it opens the opening is a real window onto the lake behind it (dr-view: the lake drawn live, lined up
      with the scene round the gate - smDoorView), bright and clear (the light floods out once, then clears), the leaves
      darken as they swing in, a marble threshold, and sparkles drift out of the opening */
-  return `<div class="sm-door2 c-${color}">` +
+  return `<div class="sm-door2 c-${color}" style="--dm:url(${f("mask")})">` +
            `<i class="dr-shadow"></i>` +
            `<img class="dr-refl c" src="${f("closed")}" alt="" draggable="false"><img class="dr-refl o" src="${f("frame_open")}" alt="" draggable="false">` +
            `<div class="dr-view" style="${mk}"><canvas></canvas></div>` +
@@ -4107,6 +4121,24 @@ function smDoorHTML(color){
              `<i class="dr-spk" style="--dx:${dx}px;--dy:${dy}px;animation-delay:${(i * .42).toFixed(2)}s"></i>`).join("") +
          `</div>`;
 }
+/* (user 2026-12-02) the palace stands behind the LAST gate before it opens: once its word problem is solved the palace
+   fades in on the lake behind the (still closed) gate - at the very size and place the final run starts from - so the gate
+   opens onto it and the run carries on from that picture (no palace popping in). window.__lkPal: the hall shows it now. */
+function lkPalCam(){ return Object.assign({}, LK_CAM0, { palW:LK.PAL_W, palA:1 }); }
+function pcPalaceIn(ms){
+  const gr = document.querySelector("#smPalaceBg .pc-hall .lk-ground"); if(!gr) return;
+  window.__lkPal = true;
+  lkReady(() => {
+    if(!gr.isConnected) return;
+    const cv = document.createElement("canvas"); cv.className = gr.className + " lk-pal-in"; cv.width = gr.width; cv.height = gr.height;
+    const k = gr.width / PR.W, ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    lkGround(ctx, 0, 0, k, lkPalCam(), { twinkle:false });
+    gr.after(cv);
+    cv.animate([{ opacity:0 }, { opacity:1 }], { duration:ms || 900, easing:"ease-in-out", fill:"forwards" }).onfinish = () => {
+      if(!gr.isConnected) return; const g = gr.getContext("2d");
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, gr.width, gr.height); g.drawImage(cv, 0, 0); g.restore(); cv.remove(); };
+  });
+}
 // the opening of a gate (.sm-door2) as a window onto the lake: the scene drawn into it exactly where it lies on screen
 function smDoorView(door){
   const cv = door && door.querySelector(".dr-view canvas"), gr = document.querySelector("#smPalaceBg .lk-ground");
@@ -4116,7 +4148,7 @@ function smDoorView(door){
   const k = Math.min(2.5, r.width * (window.devicePixelRatio || 1) / w);
   cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(r.height / sc * k));
   lkReady(() => { const ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    const c = lkNow(); lkSky(ctx, c, LK_CAM0); lkGround(ctx, 0, c, k, LK_CAM0, { twinkle:false }); });
+    const c = lkNow(); lkSky(ctx, c, LK_CAM0); lkGround(ctx, 0, c, k, window.__lkPal ? lkPalCam() : LK_CAM0, { twinkle:false }); });
 }
 
 SlideModules.STORY_READ = {
@@ -4294,6 +4326,7 @@ SlideModules.WORKED_EXAMPLE = {
       { id:S[6], cues:() => smTokCues(S[6], cards, fullTok), post:() => { smUnlit(eq); eq.classList.add("glow"); smLater(alive, 1300, () => eq.classList.remove("glow")); } }
     ]);
     const free = smReplay((done) => smPlay(S[6], smTokCues(S[6], cards, fullTok), () => { smUnlit(eq); done(); }));
+    smVis(S[6], () => smPlay(S[6], smTokCues(S[6], cards, fullTok), () => { smUnlit(eq); eq.classList.add("glow"); smLater(alive, 1300, () => eq.classList.remove("glow")); }));
     setSwMood("talk"); spkHold(true);
     smSteps(steps, alive, () => { spkHold(false); free(); setNavActive(true); setSwMood("point"); });
   }
@@ -4409,6 +4442,28 @@ SlideModules.SIGN_DRAG = {
       }, 14000);
     };
     const endIntro = smOnce(() => { showWork(); tiles.forEach(showTile); free(); smKaraokeClear(story); setSwMood("point"); idleArm(); });
+    // [speaker] the replays, each with what came with it: the story read word by word; the instruction - the sentence and
+    // the sign cards come in (now: lit), each sign as its word is said; the idle line - the empty box pulses
+    const pulseZone = () => { if(state.locked) return; zone.classList.remove("idle"); void zone.offsetWidth; zone.classList.add("idle"); };
+    const workCues = () => [{ at:0, fn:() => smFlash(eq, 1.04) }].concat(tiles.map((t, i) => ({ at:oneByOne ? signAt[i] : 160, fn:() => { if(!t.classList.contains("faded")) smFlash(t); } })));
+    smVis(d.story_vo, () => smPlay(d.story_vo, smKaraoke(story, d.story_vo), () => smKaraokeClear(story)));
+    smVis(d.q_vo, () => smPlay(d.q_vo, workCues(), () => {}));
+    if(d.idle_vo) smVis(d.idle_vo, () => smPlay(d.idle_vo, [{ at:0, fn:pulseZone }], () => {}));
+    // the 1st hint: its line with the story's numbers lit AND the story picture, in step (also what the speaker replays)
+    const sayWa1 = () => {
+      busyHint = true;
+      const sync = {}, a = smAt(d.wa1_vo, String(d.anim.a)), bi = smFind(d.wa1_vo, String(d.anim.b), Math.max(0, smFind(d.wa1_vo, String(d.anim.a)))),
+        b = bi < 0 ? null : smWords(d.wa1_vo)[bi].ms;
+      // the question sentence ("तो …बढ़ीं या कम हुईं?"): the hint's highlight goes off as it starts
+      const ci = bi < 0 ? -1 : smWords(d.wa1_vo).findIndex((w, k) => k > bi && smNorm(w.w) === smNorm("तो")), c = ci < 0 ? null : smWords(d.wa1_vo)[ci].ms;
+      smAnimate(d.anim, alive, () => { busyHint = false; }, sync);
+      smPlay(d.wa1_vo, smNumCues(story, d.wa1_vo).concat([{ at:a, fn:() => sync.a && sync.a() }, { at:b, fn:() => sync.b && sync.b() },
+        { at:c, fn:() => sync.c && sync.c() }]), () => {});
+    };
+    smVis(d.wa1_vo, sayWa1);
+    // the last hint's line: once it is over the right sign lights again and the hand points at it (as the first time)
+    if(d.wa2_vo) smVis(d.wa2_vo, () => smPlay(d.wa2_vo, [], () => { if(!alive() || state.locked || !revealed) return;
+      smFlash(right); smWhen(alive, () => !speakerBusy(), () => smRevealHand(right, 0)); }));
     const place = (tile, viaReveal) => {
       endIntro(); state.locked = true; stopNudge(); idleStop();
       zone.classList.add("filled", smTokCls(d.answer).split(" ")[1]); zone.textContent = d.answer;
@@ -4429,14 +4484,7 @@ SlideModules.SIGN_DRAG = {
     const wrong = (tile) => {
       endIntro(); stopNudge(); smWrong(slide);
       if(state.attempts === 1){
-        state.scaffoldLevel = 2; busyHint = true;
-        const sync = {}, a = smAt(d.wa1_vo, String(d.anim.a)), bi = smFind(d.wa1_vo, String(d.anim.b), Math.max(0, smFind(d.wa1_vo, String(d.anim.a)))),
-          b = bi < 0 ? null : smWords(d.wa1_vo)[bi].ms;
-        // the question sentence ("तो …बढ़ीं या कम हुईं?"): the hint's highlight goes off as it starts
-        const ci = bi < 0 ? -1 : smWords(d.wa1_vo).findIndex((w, k) => k > bi && smNorm(w.w) === smNorm("तो")), c = ci < 0 ? null : smWords(d.wa1_vo)[ci].ms;
-        smAnimate(d.anim, alive, () => { busyHint = false; }, sync);
-        smPlay(d.wa1_vo, smNumCues(story, d.wa1_vo).concat([{ at:a, fn:() => sync.a && sync.a() }, { at:b, fn:() => sync.b && sync.b() },
-          { at:c, fn:() => sync.c && sync.c() }]), () => {});
+        state.scaffoldLevel = 2; sayWa1();
       } else {
         revealed = true; state.scaffoldLevel = 3; stopAudio();
         smWiggle(tile, 430);
@@ -4512,6 +4560,16 @@ SlideModules.PICK_SENTENCE = {
       smPlay(d.idle_vo || d.q_vo, [], () => {});
     }, 200);
     const endIntro = smOnce(() => { showOpts(); free(); smKaraokeClear(story); setSwMood("point"); });
+    // [speaker] the story word by word; the instruction (and its idle repeat) - the sentences light one by one, as they
+    // first came in; the 1st hint - the story's numbers light as they are said; the last hint - then the right one lights
+    // again and the hand points at it
+    const optCues = () => cells.map((c, i) => ({ at:i * 380, fn:() => { if(!c.classList.contains("faded")) smFlash(c, 1.05); } }));
+    smVis(d.story_vo, () => smPlay(d.story_vo, smKaraoke(story, d.story_vo), () => smKaraokeClear(story)));
+    smVis(d.q_vo, () => smPlay(d.q_vo, optCues(), () => {}));
+    if(d.idle_vo) smVis(d.idle_vo, () => smPlay(d.idle_vo, optCues(), () => {}));
+    const sayWa1 = smVis(d.wa1_vo, () => smPlay(d.wa1_vo, smNumCues(story, d.wa1_vo), () => {}));
+    if(d.wa3_vo) smVis(d.wa3_vo, () => smPlay(d.wa3_vo, [], () => { if(!alive() || state.locked || !revealed) return;
+      smFlash(right, 1.05); smWhen(alive, () => !speakerBusy(), () => smRevealHand(right, 0)); }));
     const win = (cell) => {
       state.locked = true; stopNudge(); clearInterval(idleIv); cell.classList.remove("reveal"); cell.classList.add("correct");
       cells.forEach(c => { if(c !== cell) c.classList.add("faded"); });
@@ -4534,7 +4592,7 @@ SlideModules.PICK_SENTENCE = {
       if(cell === right){ win(cell); return; }
       if(revealed) return;
       smWrong(slide); smWiggle(cell); cell.classList.add("flash"); setTimeout(() => cell.classList.remove("flash"), 700);
-      if(state.attempts === 1){ state.scaffoldLevel = 1; smPlay(d.wa1_vo, smNumCues(story, d.wa1_vo), () => {}); }
+      if(state.attempts === 1){ state.scaffoldLevel = 1; sayWa1(); }
       else if(state.attempts === 2){ state.scaffoldLevel = 2; busy = true; stopAudio();
         // (QA 2026-11-27) the picture hint plays on its own - the 1st hint's VO is not repeated; the count on it goes up or
         // down with each object that moves
@@ -4648,23 +4706,7 @@ SlideModules.BUILD_SENTENCE = {
       if(kind === "op_in_num" && n >= 2) smPlay(fb.op_in_num, [], () => {});
       else if(kind === "num_in_op" && n >= 2) smPlay(fb.num_in_op, [], () => {});
       else if(kind === "wrong_op"){
-        if(!fb.wrong_op_2_anim) smPlay(fb.wrong_op_1, smNumCues(story, fb.wrong_op_1), () => {});
-        else if(fb.wrong_op_2_anim.wrap === "basket" && fb.wrong_op_1){
-          // [P1] the basket hint plays WITH the op VO: the bananas come in on "27", the monkey on "बंदर", the eating on "14"
-          const an = fb.wrong_op_2_anim, vo = fb.wrong_op_1, sync = {}, iA = smFind(vo, String(an.a));
-          const at = (w, from) => { const j = smWords(vo).findIndex((x, k) => k >= (from || 0) && smNorm(x.w).startsWith(w)); return j < 0 ? null : smWords(vo)[j].ms; };
-          busy = true; stopAudio(); smAnimate(an, alive, () => { busy = false; }, sync);
-          smPlay(vo, [{ at:smAt(vo, String(an.a)), fn:() => sync.a && sync.a() }, { at:at("बंदर", Math.max(0, iA)), fn:() => sync.come && sync.come() },
-              { at:smAt(vo, String(an.b), Math.max(0, iA + 1)), fn:() => sync.b && sync.b() }],
-            () => sync.end && sync.end());
-        }
-        else if(fb.wrong_op_2_anim.classroom && fb.wrong_op_1){
-          // [P2] the classroom hint plays WITH the op VO: boys on "लड़के", girls on "लड़कियों", into the class on "मिलाकर"
-          const an = fb.wrong_op_2_anim, vo = fb.wrong_op_1, sync = {}, cue = (w, k) => ({ at:smAt(vo, w), fn:() => sync[k] && sync[k]() });
-          busy = true; stopAudio(); smAnimate(an, alive, () => { busy = false; }, sync);
-          smPlay(vo, [cue("लड़के", "boys"), cue("लड़कियों", "girls"), cue("मिलाकर", "go")].filter(c => c.at != null),
-            () => sync.end && sync.end());
-        }
+        if(fb.wrong_op_1 && _smVis.has(fb.wrong_op_1)) _smVis.get(fb.wrong_op_1)();
         else { busy = true; stopAudio(); smAnimate(fb.wrong_op_2_anim, alive, () => { busy = false; }); }
       }
       else if(kind === "wrong_num" && n >= 2 && fb.wrong_num && fb.wrong_num[z._i]) smPlay(fb.wrong_num[z._i], [], () => {});
@@ -4676,6 +4718,28 @@ SlideModules.BUILD_SENTENCE = {
       el.animate([{ opacity:0, translate:"0 18px" }, { opacity:1, translate:"0 0" }], { duration:460, delay:k * 160, easing:"cubic-bezier(.3,.8,.25,1)", fill:"backwards" }); }));
     const free = smReplay((done) => smPlay(d.story_vo, smKaraoke(story, d.story_vo), () => { smKaraokeClear(story); done(); }));
     const endIntro = smOnce(() => { showWork(); free(); smKaraokeClear(story); setSwMood("point"); armIdle(); });
+    /* [speaker] the replays, each with what came with it: the story word by word; the instruction - the sentence, then the
+       card tray light (as they first came in); the sign hint - its picture in step with the line, as the first time */
+    smVis(d.story_vo, () => smPlay(d.story_vo, smKaraoke(story, d.story_vo), () => smKaraokeClear(story)));
+    smVis(d.q_vo, () => smPlay(d.q_vo, [{ at:0, fn:() => smFlash(eq, 1.04) }, { at:160, fn:() => smFlash(tray, 1.03) }], () => {}));
+    { const fb = d.fb || {}, an = fb.wrong_op_2_anim, vo = fb.wrong_op_1;
+      if(vo && !an) smVis(vo, () => smPlay(vo, smNumCues(story, vo), () => {}));
+      else if(vo && an && an.wrap === "basket") smVis(vo, () => {
+        // [P1] the basket hint plays WITH the op VO: the bananas come in on "27", the monkey on "बंदर", the eating on "14"
+        const sync = {}, iA = smFind(vo, String(an.a));
+        const at = (w, from) => { const j = smWords(vo).findIndex((x, k) => k >= (from || 0) && smNorm(x.w).startsWith(w)); return j < 0 ? null : smWords(vo)[j].ms; };
+        busy = true; stopAudio(); smAnimate(an, alive, () => { busy = false; }, sync);
+        smPlay(vo, [{ at:smAt(vo, String(an.a)), fn:() => sync.a && sync.a() }, { at:at("बंदर", Math.max(0, iA)), fn:() => sync.come && sync.come() },
+            { at:smAt(vo, String(an.b), Math.max(0, iA + 1)), fn:() => sync.b && sync.b() }],
+          () => sync.end && sync.end());
+      });
+      else if(vo && an && an.classroom) smVis(vo, () => {
+        // [P2] the boxes hint plays WITH the op VO: boys on "लड़के", girls on "लड़कियों", together on "मिलाकर"
+        const sync = {}, cue = (w, k) => ({ at:smAt(vo, w), fn:() => sync[k] && sync[k]() });
+        busy = true; stopAudio(); smAnimate(an, alive, () => { busy = false; }, sync);
+        smPlay(vo, [cue("लड़के", "boys"), cue("लड़कियों", "girls"), cue("मिलाकर", "go")].filter(c => c.at != null),
+          () => sync.end && sync.end());
+      }); }
     /* (QA 2026-11-27) P1 brings in dragging midway through the lesson, so once the instruction is said the hand shows it
        once: it presses a card, carries a see-through copy of it into the first box and lets go - the copy fades there (the
        box stays empty) and the hand lifts. Taps wait (the speaker stays grey) until the demo is over. */
@@ -4736,6 +4800,17 @@ SlideModules.PICK_STORY = {
         { duration:460, easing:"cubic-bezier(.3,.8,.25,1)" }); sfxPop(4 + cards.indexOf(c) * 3); };
     const readCard = (c, done) => { showCard(c); cards.forEach(x => x.classList.toggle("reading", x === c)); smPlay(c._s.vo, smKaraoke(c, c._s.vo), () => { c.classList.remove("reading"); smKaraokeClear(c); if(done) done(); }); };
     const free = smReplay((done) => smPlay(d.q_vo, [], done));
+    /* [speaker] the replays, each with what came with it: the question / the idle line - the whole number sentence lit;
+       a story card - read again word by word (the other one dimmed); the hint - 32 -> − -> 17 light as they are said */
+    const litAll = (id) => smPlay(id, [{ at:0, fn:() => eqc.classList.add("lit-all") }], () => eqc.classList.remove("lit-all"));
+    smVis(d.q_vo, () => litAll(d.q_vo));
+    if(d.idle_vo) smVis(d.idle_vo, () => litAll(d.idle_vo));
+    cards.forEach(c => smVis(c._s.vo, () => { cards.forEach(x => x.classList.toggle("reading", x === c));
+      smPlay(c._s.vo, smKaraoke(c, c._s.vo), () => { c.classList.remove("reading"); smKaraokeClear(c); }); }));
+    const wa1Cues = () => { const cues = smTokCues(d.wa1_vo, tokEls, tokens.slice(0, 3));
+      let j = 0; tokens.slice(0, 3).forEach(t => { const k = smFind(d.wa1_vo, t, j); if(k >= 0) j = k + 1; });
+      const nx = smWords(d.wa1_vo)[j]; if(nx) cues.push({ at:nx.ms, fn:() => smUnlit(eqc) }); return cues; };
+    const sayWa1 = smVis(d.wa1_vo, () => smPlay(d.wa1_vo, wa1Cues(), () => smUnlit(eqc)));
     // (QA 2026-11-27) after the intro the speaker replays the instruction, not the story read last (as after the idle line)
     const endIntro = smOnce(() => { if(d.idle_vo) noteVo(smVO(d.idle_vo)); cards.forEach(showCard); free(); eqc.classList.remove("lit", "lit-all"); cards.forEach(x => { x.classList.remove("reading"); smKaraokeClear(x); }); setSwMood("point"); });
     /* [P3/P4 idle] (user 2026-11-19) 14 s with no tap and no voice-over: "इस संख्या वाक्य के लिए सही कहानी पर टैप करिए।"
@@ -4770,11 +4845,7 @@ SlideModules.PICK_STORY = {
           state.scaffoldLevel = 1;
           // 32 -> − -> 17 light up one by one as they are said, and the last one goes out with the next word ("यानी")
           // instead of staying lit to the end of the line
-          const cues = smTokCues(d.wa1_vo, tokEls, tokens.slice(0, 3));
-          let j = 0; tokens.slice(0, 3).forEach(t => { const k = smFind(d.wa1_vo, t, j); if(k >= 0) j = k + 1; });
-          const nx = smWords(d.wa1_vo)[j];
-          if(nx) cues.push({ at:nx.ms, fn:() => smUnlit(eqc) });
-          smPlay(d.wa1_vo, cues, () => smUnlit(eqc));
+          sayWa1();
         }
         else {
           revealed = true; state.scaffoldLevel = 3; stopAudio();
@@ -4908,10 +4979,14 @@ const LK = {
   PT:5, WT:2.5,                  // track length of one causeway tile (two slabs) and of one water tile (also across)
   PAR_H:1 / 6, PAR_T:.5,         // the parapet's height and the track length of one parapet tile (three arches)
   FAR:30, NEAR:.42, PROP_FAR:15,             // the farthest water / parapet drawn, nearest parapet, the farthest pavilion
-  CH:{ u:3.7, sp:7.5, ph:[1.7, 4.2], h:1.4 },                // pavilions: out from the middle, every sp, phases left / right, height
+  CH:{ on:false, u:3.7, sp:7.5, ph:[1.7, 4.2], h:1.4 },      // pavilions: out from the middle, every sp, phases left / right, height
+                                                              // (user 2026-12-02: no pavilions at all - only the lotus on the water)
                                                               // (user 2026-12-01: fewer, smaller and further out - sp must divide PR.LEN)
   LO:{ u:[-2.1, 2.15, -4.7, 4.6], sp:5, ph:[.55, 3.05, 2.4, 4.85], h:.4 },   // lotus clusters
   PAL_W:240, HILL_W:2000,      // (user 2026-12-01: the palace much smaller - far away, so the eye goes to the gate)
+  /* (user 2026-12-02) the palace is NOT on the lake until Swiftie is through the LAST gate: it is drawn only on the final
+     run (cam.palW is set there) and fades in (cam.palA) as she runs through that gate - not in the intro, not on the runs
+     between the gates, not behind the gate pages */
   SKY_TOP:"#4bc6f1", HAZE:"254,242,213",
   SUN:{ x:1095, y:92, w:260 },
   CLOUDS:[ { i:1, x0:80,   y:40,  k:.62, v:7 }, { i:3, x0:820,  y:118, k:.5,  v:5 }, { i:2, x0:1420, y:22,  k:.58, v:6 },
@@ -4995,8 +5070,9 @@ function lkGround(ctx, s, clock, kpx, cam, o){
   // the hills and the palace, standing on the horizon
   if(o.far !== false && lkOk(im.hills)){ const w = LK.HILL_W, h = w * im.hills.naturalHeight / im.hills.naturalWidth;
     ctx.drawImage(im.hills, P.cx - w / 2, hz - h * LK_BASE.hills, w, h); }
-  if(o.far !== false && lkOk(im.palace)){ const w = cam.palW || LK.PAL_W, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
-    ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4 + (cam.palDy || 0), w, h); }
+  const palA = cam.palW ? (cam.palA == null ? 1 : cam.palA) : 0;
+  if(o.far !== false && palA > 0 && lkOk(im.palace)){ const w = cam.palW, h = w * im.palace.naturalHeight / im.palace.naturalWidth;
+    ctx.globalAlpha = palA; ctx.drawImage(im.palace, P.cx - w / 2, hz - h * LK_BASE.palace + 4 + (cam.palDy || 0), w, h); ctx.globalAlpha = 1; }
   // the lake, row by row (the water tile in perspective, scrolling with her)
   if(floor){ const pats = M.pats.get(ctx) || M.water.map(L => ctx.createPattern(L, "repeat")); M.pats.set(ctx, pats);
     for(let y = Math.max(Math.floor(hz), -200), st = 1; y < Y1; y += st){   // (rows of 2 px once a texel is about a pixel: half the work)
@@ -5009,7 +5085,8 @@ function lkGround(ctx, s, clock, kpx, cam, o){
     } }
   // the palace and the hills, mirrored in the water
   if(floor && R){ { const w = LK.HILL_W, h = w * hbH(R.hills) / hbW(R.hills); ctx.drawImage(R.hills, P.cx - w / 2, hz - h * (1 - LK_BASE.hills), w, h); }
-    { const w = LK.PAL_W, h = w * hbH(R.palace) / hbW(R.palace); ctx.drawImage(R.palace, P.cx - w / 2, hz + 4 - h * (1 - LK_BASE.palace), w, h); } }
+    if(palA > 0){ const w = cam.palW, h = w * hbH(R.palace) / hbW(R.palace); ctx.globalAlpha = palA;
+      ctx.drawImage(R.palace, P.cx - w / 2, hz + 4 + (cam.palDy || 0) - h * (1 - LK_BASE.palace), w, h); ctx.globalAlpha = 1; } }
   // twinkles on the water
   if(o.twinkle !== false) lkTwinkle(ctx, s, clock, cam);
   // the haze where the water meets the sky
@@ -5045,12 +5122,13 @@ function lkGround(ctx, s, clock, kpx, cam, o){
   if(o.props === false) return;
   const list = [], span = PR.LEN;
   // (only the nearer ones, fading in out of the haze: far away they only cluttered the palace's steps)
-  [-1, 1].forEach((sg, si) => { for(let k = 0; k < span * 2 / LK.CH.sp; k++){ const t = hbMod(LK.CH.ph[si] + k * LK.CH.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR) list.push({ k:"ch", u:sg * LK.CH.u, t }); } });
+  if(LK.CH.on) [-1, 1].forEach((sg, si) => { for(let k = 0; k < span * 2 / LK.CH.sp; k++){ const t = hbMod(LK.CH.ph[si] + k * LK.CH.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR) list.push({ k:"ch", u:sg * LK.CH.u, t }); } });
   LK.LO.u.forEach((u, i) => { for(let k = 0; k < span * 2 / LK.LO.sp; k++){ const t = hbMod(LK.LO.ph[i] + k * LK.LO.sp - s, span * 2); if(t > .5 && t < LK.PROP_FAR - 3) list.push({ k:"lo", u, t }); } });
   list.sort((a, b) => b.t - a.t).forEach(e => {
     const base = P.y(e.t), x = P.x(e.u, e.t), a = Math.max(0, Math.min(1, (LK.PROP_FAR - (e.k === "lo" ? 3 : 0) - e.t) / 3.5));
-    if(base < hz + (cam.palDy ? cam.palDy + 4 : 0)) return;   // (behind a nearer palace: hidden)
-    ctx.globalAlpha = a;
+    const under = cam.palDy ? Math.max(0, Math.min(1, (base - (hz + cam.palDy + 4)) / 26)) : 1;   // (behind a nearer palace: faded out, no pop)
+    if(under <= 0) return;
+    ctx.globalAlpha = a * under;
     if(e.k === "ch" && lkOk(im.chhatri)){ const h = LK.CH.h * KA / e.t, w = h * im.chhatri.naturalWidth / im.chhatri.naturalHeight;
       if(R) ctx.drawImage(R.chhatri, x - w / 2, base - h * (1 - LK_BASE.chhatri), w, h);
       ctx.drawImage(im.chhatri, x - w / 2, base - h * LK_BASE.chhatri, w, h); }
@@ -5080,6 +5158,7 @@ function pcPaint(host){
   const mk = (cls, k) => { const cv = document.createElement("canvas"); cv.className = "pc-hall-cv " + cls; cv.width = Math.round(PR.W * k); cv.height = Math.round(PR.H * k);
     host.appendChild(cv); const ctx = cv.getContext("2d"); ctx.setTransform(k, 0, 0, k, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; return { cv, ctx }; };
   const sky = mk("lk-sky", Math.min(1, kpx)), ground = mk("lk-ground", kpx), tw = mk("lk-tw", Math.min(1, kpx));
+  window.__lkPal = false;
   const bg = host.closest(".sm-palace-bg");
   lkReady(() => {
     ground.ctx.clearRect(0, 0, PR.W, PR.H); lkGround(ground.ctx, 0, 0, kpx, LK_CAM0, { twinkle:false }); host.classList.add("in");
@@ -5157,12 +5236,11 @@ function lkGLDraw(R, s, cam, m){
   const wp = (u, yw, t, tu, tv) => put(P.cx + KA * (u - cam.X) / t, P.hz + KA * (Hc - yw) / t, t, tu, tv);   // a world point
   const quads = [];
   const T0 = .22, T1 = 160;
-  const rect = (key, c, w, top) => { const t = R.texOf(key, c, false, true); if(!t) return; const h = w * hbH(c) / hbW(c), x0 = P.cx - w / 2, y0 = top(h), k = n / 6;
-    put(x0, y0, 1, 0, 0); put(x0 + w, y0, 1, 1, 0); put(x0, y0 + h, 1, 0, 1); put(x0 + w, y0 + h, 1, 1, 1); quads.push([t, k, 1]); };
+  const rect = (key, c, w, top, a) => { const t = R.texOf(key, c, false, true); if(!t) return; const h = w * hbH(c) / hbW(c), x0 = P.cx - w / 2, y0 = top(h), k = n / 6;
+    put(x0, y0, 1, 0, 0); put(x0 + w, y0, 1, 1, 0); put(x0, y0 + h, 1, 0, 1); put(x0 + w, y0 + h, 1, 1, 1); quads.push([t, k, a == null ? 1 : a]); };
   // the hills and the palace on the horizon (when the runner's sky canvas leaves them to the GPU)
-  const palW = cam.palW || LK.PAL_W, palY = 4 + (cam.palDy || 0);
-  if(R.far){ if(lkOk(im.hills)) rect("hills", im.hills, LK.HILL_W, (h) => P.hz - h * LK_BASE.hills);
-    if(lkOk(im.palace) && !cam.palW) rect("palace", im.palace, LK.PAL_W, (h) => P.hz - h * LK_BASE.palace + 4); }
+  const palW = cam.palW || LK.PAL_W, palY = 4 + (cam.palDy || 0), palA = cam.palW ? (cam.palA == null ? 1 : cam.palA) : 0;
+  if(R.far){ if(lkOk(im.hills)) rect("hills", im.hills, LK.HILL_W, (h) => P.hz - h * LK_BASE.hills); }
   // the water: far wider than the screen, from under her feet to the horizon
   { const o = Math.floor(s / LK.WT), U = 420, v = (t) => (t + s) / LK.WT - o, k = n / 6;
     wp(-U, 0, T0, -U / LK.WT, v(T0)); wp(U, 0, T0, U / LK.WT, v(T0)); wp(-U, 0, T1, -U / LK.WT, v(T1)); wp(U, 0, T1, U / LK.WT, v(T1));
@@ -5170,7 +5248,7 @@ function lkGLDraw(R, s, cam, m){
   // the reflections of the hills and the palace (screen rectangles under the horizon)
   if(RF){
     rect("rHills", RF.hills, LK.HILL_W, (h) => P.hz - h * (1 - LK_BASE.hills));
-    rect("rPalace", RF.palace, palW, (h) => P.hz + palY - h * (1 - LK_BASE.palace)); }
+    if(palA > 0) rect("rPalace", RF.palace, palW, (h) => P.hz + palY - h * (1 - LK_BASE.palace), palA); }
   // the causeway
   { const o = Math.floor(s / LK.PT), v = (t) => (t + s) / LK.PT - o, k = n / 6;
     wp(-LK.PW, .001, T0, 0, v(T0)); wp(LK.PW, .001, T0, 1, v(T0)); wp(-LK.PW, .001, T1, 0, v(T1)); wp(LK.PW, .001, T1, 1, v(T1));
@@ -5182,7 +5260,7 @@ function lkGLDraw(R, s, cam, m){
     wp(x, LK.PAR_H, T0, u(T0), 0); wp(x, LK.PAR_H, t1, u(t1), 0); wp(x, 0, T0, u(T0), 1); wp(x, 0, t1, u(t1), 1);
     quads.push([tq, k, 1]);
   });
-  if(R.far && cam.palW && lkOk(im.palace)) rect("palace", im.palace, palW, (h) => P.hz + palY - h * LK_BASE.palace);   // (nearer: over the far water and path)
+  if(R.far && palA > 0 && lkOk(im.palace)) rect("palace", im.palace, palW, (h) => P.hz + palY - h * LK_BASE.palace, palA);   // (nearer: over the far water and path)
   gl.bindBuffer(gl.ARRAY_BUFFER, R.buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n), gl.DYNAMIC_DRAW);
   gl.activeTexture(gl.TEXTURE0);
   quads.forEach(([t, k, a]) => { if(!t) return; gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(R.uA, a); gl.drawArrays(gl.TRIANGLE_STRIP, k, 4); });
@@ -5326,7 +5404,8 @@ function smRunner(o){
     // the lake - the pages' own lake, drawn here with the track moved on by s (at s = 0 and s = LEN it is the pages' picture):
     // the sky, hills and palace on the bottom canvas, the floor by the GPU, the haze, twinkles, pavilions and lotus on top
     if(o.finale){ const g = Math.pow(Math.min(1, s / LEN), 1.6) + (phase === "approach" || phase === "light" ? Math.min(1, phaseT / 1400) * .25 : 0);
-      cam.palW = 640 * (1 + 1.45 * g) - (640 - LK.PAL_W) * Math.max(0, 1 - g); cam.palDy = 150 * g; }   // (it ends as big as before: the hall's handoff is unchanged)
+      cam.palW = 640 * (1 + 1.45 * g) - (640 - LK.PAL_W) * Math.max(0, 1 - g); cam.palDy = 150 * g;
+      cam.palA = 1; }   // (user 2026-12-02: the last gate's page already shows it behind the gate - the run starts from that picture)   // (it ends as big as before: the hall's handoff is unchanged)
     P = lkProj(cam);
     const lc = lkNow(), gok = glr && glr.ok;
     lkSky(sky, lc, cam); if(!gok) lkGround(sky, s, lc, kpx, cam, { props:false, haze:false, twinkle:false });
@@ -5343,7 +5422,7 @@ function smRunner(o){
     list.forEach(e => {
       const t = e.t, y = yAt(t), f = PR.T_SW / t;
       ctx.globalAlpha = Math.max(0, Math.min(1, (PR.FAR - t) / 1.2));
-      if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .3) / .45));
+      if(e.near) ctx.globalAlpha = Math.max(0, Math.min(1, (t - .28) / 1.15));   // (user 2026-12-02: no pop as it goes by)
       else if(e.far) ctx.globalAlpha = Math.max(0, Math.min(1, (LK.FAR - t) / 6));   // (the gate just passed, as the camera goes through it)
       if(e.door){ const doorImg = e.im; if(ok(doorImg)){ const big = e.far ? 1 + .35 * Math.max(0, Math.min(1, (t - PR.T_DOOR) / 6)) : 1;   // (user 2026-12-01)
         const h = PR.DOOR_H * f * big, w = h * 419 / 600 * DOOR_SX, x = xAt(0, t) - w / 2, a = ctx.globalAlpha, top = y - h * e.db;   // (its shadow and reflection, as on the gate page)
@@ -5703,7 +5782,7 @@ SlideModules.PALACE_SCENE = {
         ? `<div class="tr-world">` +
             `<img class="tr-hall" src="${smArt("tr_hall")}" alt="" draggable="false">` +
             `<i class="tr-light"></i>` +
-            `<div class="tr-gate"><img class="tr-leaf l" src="${smArt("tr_door_l")}" alt="" draggable="false"><img class="tr-leaf r" src="${smArt("tr_door_r")}" alt="" draggable="false"></div>` +
+            `<div class="tr-gate"><img class="tr-leaf l" src="${smArt("tr_door_l_gold")}" alt="" draggable="false"><img class="tr-leaf r" src="${smArt("tr_door_r_gold")}" alt="" draggable="false"></div>` +   // (user 2026-12-02: a golden gate)
             /* (user 2026-11-23, "Treasure Interior 2.5D Assets") the chest: its body (heaped with treasure) under its lid, the
                light that bursts out of it; the treasure that spills out (.tr-loot); Swiftie as a sprite (point, dances) */
             `<div class="tr-chest2" role="button" aria-label="खज़ाना खोलो"><i class="tr-glow"></i>` +
@@ -5814,14 +5893,13 @@ SlideModules.PALACE_SCENE = {
         };
       };
     };
-    const free = smReplay((done) => smPlay(swImg ? PHASE_GATE_VO.practice : d.vo, [], done));   // (the intro's replay = its transition line)
+    const free = smReplay((done) => smPlay(d.vo, [], done));
     setSwMood(d.kind === "treasure" ? "celebrate" : "talk");
     const after = () => { if(toGate) walkToGate(); else setNavActive(true); };
     if(swImg){
-      // before the palace game: the "अब आपकी बारी!" transition with its own VO only (written word by word as said)
-      // (user 2026-11-19) the gate goes up in the same frame the page mounts - before, the palace scene showed bare for
-      // half a second first (the "flash" before the transition)
-      pgGate({ title:PHASE_GATE_TITLE.practice, vo:PHASE_GATE_VO.practice, times:PHASE_GATE_TITLE_AT.practice, onDone:() => { if(!alive()) return; free(); smLater(alive, 350, after); } });
+      // (user 2026-12-02) no "अब आपकी बारी!" transition here any more (the practice phase already had it at P1): the palace
+      // scene starts straight away
+      free(); after();
       return;
     }
     if(d.kind === "treasure"){
@@ -5929,28 +6007,29 @@ SlideModules.STORY_FILL = {
           // 3 · a rolled scroll floats out of the jewel, glides to the middle and unrolls; the hall blurs behind it
           parch.classList.remove("away"); const g = toGem();
           wrap.classList.add("focus"); const h = hall(); if(h) h.classList.add("sm-focus"); if(!ff) sfxWhoosh();
+          /* (user 2026-12-02 "no glitchy effects") the panel grows out of the jewel in one smooth move - it used to come out as a
+             thin white strip that suddenly widened */
+          parch.classList.remove("rolled");
           run(parch, [
-            { transform:`translate(${g.dx.toFixed(1)}px,${g.dy.toFixed(1)}px) scale(.035,.14)`, opacity:0 },
-            { transform:`translate(${g.dx.toFixed(1)}px,${(g.dy - 34).toFixed(1)}px) scale(.06,.24)`, opacity:1, offset:.14 },
-            { transform:"translate(0px,0px) scale(.085,1)", opacity:1, offset:.56 },
-            { transform:"translate(0px,0px) scale(1,1)", opacity:1 }], 1350, "cubic-bezier(.45,.05,.3,1)", () => {
-            wrap.classList.remove("summon"); parch.classList.remove("rolled"); done();
+            { transform:`translate(${g.dx.toFixed(1)}px,${g.dy.toFixed(1)}px) scale(.05)`, opacity:0 },
+            { transform:`translate(${(g.dx * .4).toFixed(1)}px,${(g.dy * .4).toFixed(1)}px) scale(.5)`, opacity:1, offset:.42 },
+            { transform:"translate(0px,0px) scale(1)", opacity:1 }], 1150, "cubic-bezier(.3,.75,.25,1)", () => {
+            wrap.classList.remove("summon"); done();
           });
         });
       }));
     };
-    // after the correct-response line: the seal, then the scroll rolls up and flies back into the jewel (the hall un-blurs)
+    // after the answers: the scroll goes back into the jewel (the hall un-blurs) - (user 2026-12-02) no red wax seal any more
     const sealAndReturn = (then) => {
-      parch.appendChild(smEl("div", "sm-seal", "<i></i>")); sfxPop(9);
-      smLater(alive, rm ? 0 : 800, () => {
+      smLater(alive, rm ? 0 : 250, () => {
         const g = toGem();
-        parch.classList.add("rolled"); wrap.classList.remove("focus"); const h = hall(); if(h) h.classList.remove("sm-focus"); sfxWhoosh();
+        // (user 2026-12-02) one smooth shrink into the jewel, the solved story still on it (no squeeze into a strip)
+        parch.style.pointerEvents = "none"; wrap.classList.remove("focus"); const h = hall(); if(h) h.classList.remove("sm-focus"); sfxWhoosh();
         const a = parch.animate([
-          { transform:"translate(0px,0px) scale(1,1)", opacity:1 },
-          { transform:"translate(0px,0px) scale(.085,1)", opacity:1, offset:.38 },
-          { transform:`translate(${g.dx.toFixed(1)}px,${(g.dy - 34).toFixed(1)}px) scale(.06,.24)`, opacity:1, offset:.84 },
-          { transform:`translate(${g.dx.toFixed(1)}px,${g.dy.toFixed(1)}px) scale(.03,.12)`, opacity:0 }], { duration:rm ? 0 : 1150, easing:"cubic-bezier(.55,0,.4,1)", fill:"forwards" });
-        a.onfinish = () => { if(!alive()) return; parch.classList.add("away"); a.cancel(); then(); };
+          { transform:"translate(0px,0px) scale(1)", opacity:1 },
+          { transform:`translate(${(g.dx * .45).toFixed(1)}px,${(g.dy * .45).toFixed(1)}px) scale(.42)`, opacity:1, offset:.5 },
+          { transform:`translate(${g.dx.toFixed(1)}px,${g.dy.toFixed(1)}px) scale(.04)`, opacity:0 }], { duration:rm ? 0 : 1150, easing:"cubic-bezier(.5,0,.3,1)", fill:"forwards" });
+        a.onfinish = () => { if(!alive()) return; parch.classList.add("away", "rolled"); parch.style.pointerEvents = ""; a.cancel(); then(); };
       });
     };
     const blanks = [...story.querySelectorAll(".sm-blank")].sort((x, y) => x._i - y._i);
@@ -5960,6 +6039,7 @@ SlideModules.STORY_FILL = {
     const markActive = () => { blanks.forEach((b, i) => b.classList.toggle("active", d.mode === "tap" && i === active && !b._val)); };
     const finish = () => {
       state.locked = true;
+      if(gi === gates.length - 1) pcPalaceIn(900);   // (user 2026-12-02) the palace is behind the last gate before it opens
       smEmitCorrect(slide, "story_fill_correct", { revealed:revealedAny });
       sfxCorrect(); confettiCannon(); setSwMood("celebrate");
       /* (user 2026-11-23) no read-back VO here: once every answer is up in the story the answer box goes, the answers
@@ -5978,7 +6058,7 @@ SlideModules.STORY_FILL = {
              after the last gate the run goes on to the palace). Its "gate passed" line plays as she runs. */
           if(!rm){ wrap.classList.add("cont"); smLater(alive, 750 + 1400, () => {
             if(!alive()) return; const nx = CARD.slides[state.idx + 1];
-            window.__palFrom = nx ? { id:nx.id, door:d.door, pass:d.pass_vo || null } : null;
+            window.__palFrom = nx ? { id:nx.id, door:d.door, pass:null } : null;   // (user 2026-12-02: no "दरवाज़ा पार हो गया" line)
             window.__palThrough = nx && nx.layout === "palace" ? nx.id : null; completeSlide(!revealedAny); }); return; }
           if(!rm) smLater(alive, 750 + 850, () => smRunAs(sw, [
             { translate:"557px -318.7px", scale:SM_GATE_S, opacity:1 }, { translate:"558px -326px", scale:SM_GATE_S * .9, opacity:1, offset:.5 },
@@ -5991,10 +6071,7 @@ SlideModules.STORY_FILL = {
             const on = () => smThroughPortal(cam, p, d.door, rm ? 0 : 1100, () => {
               if(!alive()) return; const nx = CARD.slides[state.idx + 1];
               window.__palThrough = nx && nx.layout === "palace" ? nx.id : null; completeSlide(!revealedAny); });
-            if(d.pass_vo){
-              // (its line is said; no text box - user 2026-11-17)
-              smPlay(d.pass_vo, [], () => smLater(alive, 300, on));
-            } else smLater(alive, rm ? 0 : 900, on);
+            smLater(alive, rm ? 0 : 900, on);   // (user 2026-12-02: no "दरवाज़ा पार हो गया" line)
           });
         });
       };
@@ -6039,16 +6116,17 @@ SlideModules.STORY_FILL = {
     /* (user 2026-12-01) on every gate a tap on an empty box speaks the question of its line (box_vo: "सीमा के पास शुरू
        में कितनी टॉफियाँ थीं?", "पुस्तकालय में शुरू में कितनी किताबें थीं?" ...) while that line is lit */
     const boxVo = Array.isArray(d.box_vo) ? d.box_vo : null;
+    // (the speaker replays it the same way: its line lit while it is said)
+    const sayBox = (b) => { const line = b.closest(".sm-sent");
+      sents.forEach(x => x.classList.toggle("hl-sent", x === line));
+      smPlay(boxVo[b._i], [], () => { if(line) line.classList.remove("hl-sent"); }); };
+    if(boxVo) [...story.querySelectorAll(".sm-blank")].forEach(b => boxVo[b._i] && smVis(boxVo[b._i], () => { if(!state.locked) sayBox(b); else smPlay(boxVo[b._i], [], () => {}); }));
     blanks.forEach(b => b.addEventListener("click", () => {
       if(state.locked || staging || b._val) return;
       endIntro();
       if(d.mode === "tap"){ active = blanks.indexOf(b); markActive(); }
       b.classList.add("ask"); setTimeout(() => b.classList.remove("ask"), 900);
-      if(boxVo && boxVo[b._i]){
-        const line = b.closest(".sm-sent");
-        sents.forEach(x => x.classList.toggle("hl-sent", x === line));
-        smPlay(boxVo[b._i], [], () => { if(line) line.classList.remove("hl-sent"); });
-      }
+      if(boxVo && boxVo[b._i]) sayBox(b);
     }));
     tiles.forEach(tile => {
       if(d.mode === "drag") smDraggable(tile, {
@@ -6083,7 +6161,27 @@ SlideModules.STORY_FILL = {
       t += 60; at(tray, t, "up"); t += 260; tiles.forEach(x => { at(x, t, "pop"); t += 220; });
       smLater(alive, t + 280, next);
     };
-    smSteps([stageIn, 150, revealAll], alive, endIntro);
+    /* (user 2026-12-02) the FIRST gate only: the panel is spoken as it fills - "संख्या वाक्य को देखकर कहानी पूरी कीजिए।"
+       (vo1) as the number sentence pops in, then the story (vo2): each line comes in as it starts to be read and is lit
+       while it is read, its box pulsing on "कुछ / कितनी"; then the answer box and its number cards pop in one by one.
+       The other gates fill in silently, as before. */
+    const revealVo = (next) => {
+      const at = (el, kind) => { if(!alive() || el.classList.contains("in")) return; el.classList.add("in", kind); if(kind === "pop") sfxPop(5); };
+      const s1 = smAt(d.vo1, "संख्या");
+      setSwMood("talk");
+      smPlay(d.vo1, [{ at:0, fn:() => at(eqc, "pop") }, { at:s1 == null ? 300 : s1, fn:() => smFlash(eqc, 1.06) }], () => smLater(alive, 300, () => {
+        const starts = smSentenceStarts(d.vo2);
+        const cues = sents.map((x, i) => ({ at:starts[i] != null ? Math.max(0, starts[i] - 120) : i * 1800, fn:() => at(x, "up") })).concat(vo2Cues());
+        smPlay(d.vo2, cues, () => {
+          if(!alive()) return;
+          sents.forEach(x => { at(x, "up"); x.classList.remove("hl-sent"); }); blanks.forEach(b => b.classList.remove("pulse"));
+          let t = 250; smLater(alive, t, () => at(tray, "up")); t += 260;
+          tiles.forEach(x => { smLater(alive, t, () => at(x, "pop")); t += 220; });
+          smLater(alive, t + 280, next);
+        });
+      }));
+    };
+    smSteps([stageIn, 150, gi === 0 && d.vo1 && d.vo2 ? revealVo : revealAll], alive, endIntro);
     // (user 2026-11-23) left alone: the number cards pulse (now and then) to show where to tap
     let quiet = 0, lastT = performance.now();
     const poke = () => { quiet = 0; tiles.forEach(t => t.classList.remove("idle")); };
@@ -6143,7 +6241,7 @@ function mountSlideNow(idx){
   state.attempts = 0; state.selectedKey = null; state.locked = false;
   state.hintUsed = false; state.nudgeUsed = false; state.scaffoldLevel = 0; state.hintActive = false;
   state.audioReplays = 0; state.gateNavUntilAudio = false; state.endBtnPending = false;
-  lastVoSrc = null; state.replayAudio = null;   // a module may set a slide-specific replay (e.g. teach slides whose
+  lastVoSrc = null; state.replayAudio = null; _smVis.clear();   // a module may set a slide-specific replay (e.g. teach slides whose
                               // audio roles aren't in the autoPlayChain order); else the chip replays the chain
   state.ownsAudio = false;    // a module that drives its OWN audio sequence sets this → skip autoPlayChain
                               // (else the auto prompt-chain stomps/truncates the module's timed VO)
