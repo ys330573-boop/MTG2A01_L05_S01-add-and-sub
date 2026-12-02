@@ -5356,7 +5356,9 @@ function smRunner(o){
   let playEl = null;
   const showPlay = (go) => {
     playEl = smEl("button", "sm-run-play"); playEl.type = "button"; playEl.setAttribute("aria-label", "खेलें");
-    playEl.innerHTML = '<span class="srp-ring"></span><span class="srp-core"><i class="srp-dot a"></i><i class="srp-dot b"></i><b class="srp-txt">PLAY</b></span>';
+    // (user 2026-12-02) no English word on it (Hindi medium): a round pastel-pink jelly button with a white play triangle
+    playEl.innerHTML = '<span class="srp-ring"></span><span class="srp-core"><i class="srp-dot a"></i><i class="srp-dot b"></i>' +
+      '<svg class="srp-tri" viewBox="0 0 60 60" aria-hidden="true"><path d="M21 14.5 Q21 10 25 12.2 L46.5 25.6 Q50.5 28 46.5 30.4 L25 43.8 Q21 46 21 41.5 Z"/></svg></span>';
     host.appendChild(playEl);
     const tap = (e) => { e.stopPropagation(); if(e.cancelable) e.preventDefault(); if(!playEl || playEl.classList.contains("go")) return;
       playEl.classList.add("go"); sfxPlay(); const el = playEl;

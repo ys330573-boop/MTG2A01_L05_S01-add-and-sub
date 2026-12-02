@@ -3744,3 +3744,24 @@ body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !importan
 @media (prefers-reduced-motion:reduce){
   .sm-pal-scene.tr-open-chest .trc-lidtop{animation:none;transform:perspective(480px) translateY(-5%) rotateX(42deg);}
   .sm-pal-scene.tr-open-chest .trc-lock{animation:none;} }
+
+/* ==================== [PL1 play button v3] (user 2026-12-02) ====================
+   Hindi medium: no "PLAY" word - a round, glossy JELLY button with a white rounded play triangle (as the reference),
+   graded in pastel pink: a pale-pink rim, a candy-pink face that deepens to the bottom, a thick rosy ledge under it, a
+   shine on top and two little gloss dots. It still pops in and keeps pulsing; the same spot (bottom right). */
+.stage-inner > .sm-run-play{left:1088px;top:560px;width:150px;height:144px;}
+.sm-run-play .srp-ring{inset:-14px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,190,220,0) 72%,rgba(255,170,210,.55) 86%,rgba(255,170,210,0) 100%);}
+.sm-run-play .srp-core{border-radius:51% 49% 47% 53% / 52% 50% 50% 48%;border:7px solid #FFE3EF;
+  background:radial-gradient(circle at 34% 26%,#FFE1EE 0%,#FFB6D3 30%,#FF8EBD 62%,#EE6BA5 100%);
+  box-shadow:0 10px 0 #D35C93,0 16px 24px rgba(160,50,100,.32),inset 0 -12px 0 rgba(214,84,146,.45),inset 0 6px 10px rgba(255,255,255,.6),0 0 0 3px rgba(214,92,148,.35);}
+.sm-run-play .srp-core::before{left:14%;top:8%;width:60%;height:28%;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,0));}
+.sm-run-play .srp-dot{position:absolute;border-radius:50%;background:#fff;pointer-events:none;}
+.sm-run-play .srp-dot.a{left:16%;top:22%;width:14px;height:10px;rotate:-30deg;}
+.sm-run-play .srp-dot.b{left:27%;top:14%;width:7px;height:7px;}
+.sm-run-play .srp-txt{display:none;}
+.sm-run-play svg.srp-tri{width:112px;height:112px;margin:0 0 6px 10px;overflow:visible;
+  filter:drop-shadow(0 4px 0 rgba(200,70,130,.55)) drop-shadow(0 0 1px rgba(200,70,130,.5));}
+.sm-run-play svg.srp-tri path{fill:#fff;}
+.sm-run-play:active .srp-core{translate:0 5px;box-shadow:0 5px 0 #D35C93,0 9px 14px rgba(160,50,100,.28),inset 0 -12px 0 rgba(214,84,146,.45),inset 0 6px 10px rgba(255,255,255,.6),0 0 0 3px rgba(214,92,148,.35);}
