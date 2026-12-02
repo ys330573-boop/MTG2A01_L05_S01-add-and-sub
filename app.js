@@ -5904,7 +5904,9 @@ SlideModules.PALACE_SCENE = {
     }
     if(d.kind === "treasure"){
       const fromG = window.__palFrom && window.__palFrom.id === slide.id ? window.__palFrom : null; window.__palFrom = null;
-      const hall = () => smTreasure(sc, d, alive, () => { free(); after(); });
+      // (user 2026-12-02) no Next button here: once the treasure is out the page waits 5 s and goes on to the end screen by itself
+      $("navBtn").style.display = "none";
+      const hall = () => smTreasure(sc, d, alive, () => { free(); smLater(alive, 5000, () => completeSlide(true)); });
       const rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
       // (user 2026-11-23) through the last gate Swiftie runs on to the palace; at its gate a light pours out, and inside is the hall
       if(fromG && !rm) smRunner({ door:fromG.door, fromDoor:fromG.door, passVo:fromG.pass, finale:true, len:10,
