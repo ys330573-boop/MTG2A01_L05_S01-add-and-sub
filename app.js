@@ -25,6 +25,7 @@
     held = []; media.forEach(m => { if(m.ended){ media.delete(m); return; } if(!m.paused){ try{ m.pause(); held.push(m); }catch(e){} } });
     frozen = []; try{ document.getAnimations().forEach(a => { if(a.playState === "running"){ a.pause(); frozen.push(a); } }); }catch(e){}
     try{ if(typeof _juiceAC !== "undefined" && _juiceAC && _juiceAC.state === "running") _juiceAC.suspend(); }catch(e){}
+    try{ if(window.gsap) gsap.globalTimeline.pause(); }catch(e){}
     document.documentElement.classList.add("game-paused");
   };
   const resume = () => {
@@ -33,6 +34,7 @@
     frozen.forEach(a => { try{ if(a.playState === "paused") a.play(); }catch(e){} }); frozen = [];
     held.forEach(m => { try{ const r = _play.call(m); if(r && r.catch) r.catch(() => {}); }catch(e){} }); held = [];
     try{ if(typeof _juiceAC !== "undefined" && _juiceAC && _juiceAC.state === "suspended") _juiceAC.resume(); }catch(e){}
+    try{ if(window.gsap) gsap.globalTimeline.resume(); }catch(e){}
     live.forEach(t => t.arm());
   };
   document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); else resume(); });
@@ -250,7 +252,7 @@ const speakerBusy = ()=> document.body.classList.contains("spk-busy");
    keeps the speaker grey - and taps held - until the whole sequence is over, not just each clip */
 function spkHold(on){ window.__spkHold = on ? state.slideStart : null; }
 /* run fn once cond() holds (checked every 80 ms); stops if the page is left */
-function smWhen(alive, cond, fn){ const iv = setInterval(() => { if(!alive()){ clearInterval(iv); return; } if(!cond()) return; clearInterval(iv); fn(); }, 80); }
+function smWhen(alive, cond, fn){ const iv = setInterval(() => { if(!alive()){ clearInterval(iv); return; } if(window.__gamePaused || !cond()) return; clearInterval(iv); fn(); }, 80); }
 /* [VO lock] (user 2026-11-18) the whole game takes a tap or a drag only once the voice-over is over: while a line plays -
    and in the short gap between chained lines (spk-busy) - every press inside the stage is swallowed before any handler
    sees it. The cover (its own wait for the greeting) and the transition gate are left alone. */
@@ -282,9 +284,10 @@ function smVis(id, run){ if(id && run) _smVis.set(id, run); return run; }
 // a short golden light on one thing on the page (a card, a box, the story) - in step with a replayed word
 function smFlash(el, k){
   if(!el || !el.isConnected) return;
-  el.animate([{ scale:"1", filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" },
-              { scale:String(k || 1.08), filter:"drop-shadow(0 0 14px rgba(255,184,0,.95))", offset:.35 },
-              { scale:"1", filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" }], { duration:900, easing:"ease-out" });
+  // (user 2026-12-02) a glow only - nothing grows (no zoom in / out that overlaps its neighbours)
+  el.animate([{ filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" },
+              { filter:"drop-shadow(0 0 14px rgba(255,184,0,.95))", offset:.35 },
+              { filter:"drop-shadow(0 0 0 rgba(255,184,0,0))" }], { duration:900, easing:"ease-out" });
 }
 function replayLastVo(){
   if(!lastVoSrc) return false;
@@ -312,6 +315,7 @@ function play(src, onEnd){
    Silently no-ops if the file is missing or playback is blocked. onEnd (optional) fires when it finishes. */
 function playSfx(id, onEnd){
   if(!id) return;
+  if(document.hidden || window.__gamePaused){ if(onEnd) setTimeout(onEnd, 0); return; }
   try{
     const a = new Audio(voUrl("assets/Audio/" + id + "." + AUDIO_EXT));
     a.volume = 0.7;
@@ -322,7 +326,8 @@ function playSfx(id, onEnd){
 /* ---------- game-feel: procedural SFX (no audio files) + success particle burst ----------
    WebAudio resumes on the first user tap (autoplay policy), so taps/answers always sound. */
 let _juiceAC = null;
-function _ac(){ if(!_juiceAC){ try{ _juiceAC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
+function _ac(){ if(document.hidden || window.__gamePaused) return null;   // (paused: no tone, and it never wakes the audio up)
+  if(!_juiceAC){ try{ _juiceAC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){} }
   if(_juiceAC && _juiceAC.state === "suspended"){ try{ _juiceAC.resume(); }catch(e){} } return _juiceAC; }
 /* (user 2026-11-23) treasure sounds: a coin / gold piece rings (bright metal partials, a quick fade), a gem chimes (glassy),
    and a burst of treasure is a short cascade of both */
@@ -344,7 +349,9 @@ function _tone(freqs, type, dur, vol){ const c = _ac(); if(!c) return; const t0 
    pooled elements, reused - never one per sound. */
 const SFX_DIR = "assets/sfx/", SFX_EXT = "ogg";
 const _sfxPool = [new Audio(), new Audio(), new Audio(), new Audio()]; let _sfxNext = 0;
+const sfxMuted = ()=> document.hidden || window.__gamePaused;   // (user 2026-12-02: never a sound while away from the tab)
 function playSfxFile(name, vol, fallback){
+  if(sfxMuted()) return;
   try{
     const a = _sfxPool[_sfxNext++ % _sfxPool.length];
     a.pause(); a.volume = vol == null ? 0.8 : vol;
@@ -359,7 +366,7 @@ const sfxWrongSoft = ()=> playSfxFile("sfx_wrong", 0.6, ()=> _tone([300, 235], "
 const sfxConfetti  = ()=> playSfxFile("sfx_confetti", 0.45);
 const sfxPlay      = ()=> playSfxFile("sfx_play", 0.9);
 const sfxNext      = ()=> playSfxFile("sfx_next", 0.9);
-const sfxNudge     = ()=> playSfxFile("sfx_nudge", 0.45);
+const sfxNudge     = ()=> {};   // (user 2026-12-02: the nudge hand comes without its repeating pop sound)
 const sfxWhooshUI  = ()=> playSfxFile("sfx_whoosh", 0.75);
 /* the soft swish as one question slides out and the next slides in (the reference's move sound, WebAudio) */
 function sfxSwish(){ const c = _ac(); if(!c) return; try{ const t0 = c.currentTime, dur = .22, n = Math.floor(c.sampleRate * dur);
@@ -3228,6 +3235,7 @@ function smPlay(id, cues, onEnd){
   else simulate();
   iv = setInterval(() => {
     if(done || tok !== _smTok){ clearInterval(iv); return; }
+    if(window.__gamePaused) return;
     fireTo(simT0 !== null ? performance.now() - simT0 : (a ? a.currentTime * 1000 : 0));
   }, 30);
 }
@@ -4758,16 +4766,38 @@ SlideModules.BUILD_SENTENCE = {
         z.classList.remove("idle"); void z.offsetWidth; z.classList.add("idle");
         smLater(alive, 700, () => { z.classList.remove("idle"); end(); }); }, { ghost:true, fadeEnd:true }));
     };
+    /* (user 2026-12-02) TAP as well as drag: tap an empty box, then a card (or a card, then a box) - a right card flies
+       into the box and sits there, exactly as if it had been dropped; a wrong one gets the very same feedback as a wrong
+       drop (and wiggles back in the tray). The chosen box / card is marked while it waits for its partner. */
+    let selSlot = null, selTile = null, flyingTap = false;
+    const markSel = () => { slots.forEach(z => z.classList.toggle("sel", z === selSlot)); tiles.forEach(t => t.classList.toggle("sel", t === selTile)); };
+    const tapPlace = (z, t) => {
+      selSlot = null; selTile = null; markSel();
+      if(state.locked || busy || flyingTap || z._val || t.classList.contains("used")) return;
+      endIntro(); clearTimeout(idleT); slots.forEach(s => s.classList.remove("idle"));
+      if(accepts(z).includes(t._v)){
+        flyingTap = true; t.style.visibility = "hidden";
+        smFly(t, z, 480, () => { flyingTap = false; t.style.visibility = ""; if(alive()) fill(z, t); });
+      } else { smWiggle(t); wrong(z, t); armIdle(); }
+    };
+    slots.forEach(z => z.addEventListener("click", () => {
+      if(state.locked || busy || flyingTap || z._val) return;
+      if(selTile){ tapPlace(z, selTile); return; }
+      selSlot = selSlot === z ? null : z; markSel(); armIdle();
+    }));
     tiles.forEach(tile => smDraggable(tile, {
-      can:() => !state.locked && !busy && !tile.classList.contains("used"),
-      start:() => { clearTimeout(idleT); slots.forEach(s => s.classList.remove("idle")); },
+      can:() => !state.locked && !busy && !flyingTap && !tile.classList.contains("used"),
+      start:() => { clearTimeout(idleT); slots.forEach(s => s.classList.remove("idle")); selSlot = null; selTile = null; markSel(); },
       drop:(z, t) => {
         if(!slots.includes(z) || z._val){ armIdle(); return false; }
         endIntro();
         if(accepts(z).includes(t._v)){ fill(z, t); return true; }
         wrong(z, t); armIdle(); return false;
       },
-      tap:() => armIdle()
+      tap:() => {
+        if(selSlot && !selSlot._val){ tapPlace(selSlot, tile); return; }
+        selTile = selTile === tile ? null : tile; markSel(); armIdle();
+      }
     }));
     setSwMood("talk");
     smSteps([{ id:d.story_vo, cues:() => smKaraoke(story, d.story_vo), post:() => smKaraokeClear(story), gap:350 }, { id:d.q_vo, pre:showWork, gap:400 }, demo],
@@ -5315,7 +5345,25 @@ function smRunner(o){
     const b = frontBox(); talkImg = smEl("img", "sm-lk-talk"); talkImg.src = SW_PAL.talk; talkImg.alt = "";
     talkImg.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;width:${b.w.toFixed(1)}px;height:${b.h.toFixed(1)}px`;
     host.appendChild(talkImg);
-    o.talk(() => { if(done) return; if(talkImg){ talkImg.remove(); talkImg = null; } phase = "turn"; phaseT = 0; });
+    o.talk(() => { if(done) return; if(talkImg){ talkImg.remove(); talkImg = null; }
+      const go = () => { if(done) return; phase = "turn"; phaseT = 0; };
+      // (the button comes once a tap can be taken - the VO lock lets go 700 ms after her line)
+      const ready = () => { if(done) return; if(document.body.classList.contains("spk-busy")){ setTimeout(ready, 100); return; } showPlay(go); };
+      if(o.playBtn){ phase = "wait"; ready(); } else go(); });
+  };
+  /* (user 2026-12-02) PL1: once Swiftie has said her line the run waits - a bubbly play button pops up on the right (in the
+     lake palace's colours, gently pulsing); a tap on it starts the run exactly as before (she turns round and runs) */
+  let playEl = null;
+  const showPlay = (go) => {
+    playEl = smEl("button", "sm-run-play"); playEl.type = "button"; playEl.setAttribute("aria-label", "खेलें");
+    playEl.innerHTML = '<span class="srp-ring"></span><span class="srp-core"><i class="srp-dot a"></i><i class="srp-dot b"></i><b class="srp-txt">PLAY</b></span>';
+    host.appendChild(playEl);
+    const tap = (e) => { e.stopPropagation(); if(e.cancelable) e.preventDefault(); if(!playEl || playEl.classList.contains("go")) return;
+      playEl.classList.add("go"); sfxPlay(); const el = playEl;
+      setTimeout(() => { el.remove(); if(playEl === el) playEl = null; }, 380);
+      go(); };
+    playEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    playEl.addEventListener("click", tap);
   };
   const start = () => {
     if(phase !== "intro" || started) return; started = true;
@@ -5371,11 +5419,11 @@ function smRunner(o){
   };
   const drawMe = () => {
     const y0 = yAt(me), f = PR.T_SW / me, hs = PR.HS * f, ws = hs * .75, x = xAt(laneX * PR.LANE, me);
-    if(phase === "intro" || phase === "talk" || phase === "turn"){   // the palace intro: facing us, then turning round
+    if(phase === "intro" || phase === "talk" || phase === "wait" || phase === "turn"){   // the palace intro: facing us, then turning round
       ctx.fillStyle = "rgba(20,60,90,.22)"; ctx.beginPath(); ctx.ellipse(x, y0 + 2, ws * .34, ws * .085, 0, 0, Math.PI * 2); ctx.fill();
       if(phase === "turn"){ const i = Math.min(5, Math.floor(phaseT / 95)), k = 235.5 * f / 342, c = 380 * k;
         if(lkOk(turnSheet)) ctx.drawImage(turnSheet, i * (SPR_TURN.cw + SPR_TURN.gut), 0, SPR_TURN.cw, SPR_TURN.ch, x - TURN_CX[i] * k, y0 - 359 * k, c, c); }
-      else if(phase === "intro" && lkOk(front)){ const b = frontBox(); ctx.drawImage(front, b.x, b.y, b.w, b.h); }
+      else if((phase === "intro" || phase === "wait") && lkOk(front)){ const b = frontBox(); ctx.drawImage(front, b.x, b.y, b.w, b.h); }
       return; }
     if(phase === "stand" || (phase === "depart" && phaseT < 150)){   // at the gate's foot: the gate page's own Swiftie (sw_back), in the very same box
       if(ok(swBack)){ const h = 153, w = h * .75; ctx.drawImage(swBack, 669.1 - w / 2, 560.9 - h, w, h); } return; }
@@ -5468,12 +5516,13 @@ function smRunner(o){
       ctx.globalAlpha = 1;
     }
   };
-  const cleanup = () => { if(done) return; done = true; document.removeEventListener("keydown", kd); cv.remove();
+  const cleanup = () => { if(done) return; done = true; document.removeEventListener("keydown", kd); cv.remove(); if(playEl){ playEl.remove(); playEl = null; }
     if(camTl){ camTl.kill(); camTl = null; } if(talkImg){ talkImg.remove(); talkImg = null; } };
   const step = (now) => {
     if(done) return;
     if(!cv.isConnected){ cleanup(); return; }
     if(state.idx !== idx0 && arriveT < 0){ cleanup(); return; }   // the page was left some other way
+    if(window.__gamePaused){ last = now; requestAnimationFrame(step); return; }   // (the tab is away: the run stands still, silent)
     const raw = now - last, dt = Math.min(50, raw); last = now; clock += dt; idle += dt;
     if(raw > 0 && raw < 200 && !document.hidden){ slowMs += raw; slowN++;
       if(slowN >= 24){ const avg = slowMs / slowN; slowMs = 0; slowN = 0;
@@ -5811,7 +5860,7 @@ SlideModules.PALACE_SCENE = {
     smCam(cam, null, 0);
     /* [palace intro] (user 2026-11-21) the camera comes down out of the sky over the lake, swings round to Swiftie on the
        causeway, she says the palace line (vo_pl_intro), turns round, hops and runs to the first gate */
-    const intro2 = toGate && swImg ? smRunner({ door:toGate.data.door, plan:0, intro:true, waitPage:true,
+    const intro2 = toGate && swImg ? smRunner({ door:toGate.data.door, plan:0, intro:true, waitPage:true, playBtn:true,
       talk:(done) => { setSwMood("talk"); smPlay(d.vo, [], done); },
       onArrive:() => { if(!alive()) return; window.__palArrive = toGate.id; completeSlide(true); } }) : null;
     const walkToGate = () => {
