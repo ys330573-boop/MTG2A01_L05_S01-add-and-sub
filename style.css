@@ -3727,3 +3727,20 @@ body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !importan
    lifts a little with a golden edge - until its partner is tapped */
 .sm-eqbox.build .sm-slot.sel:not(.filled){border-color:#F5A524 !important;border-style:dashed;background:#FFF6E2;box-shadow:0 0 0 5px rgba(245,165,36,.28);}
 .sm-tray .sm-tile.sel:not(.used){border-color:#F5A524 !important;translate:0 -8px;box-shadow:0 8px 0 var(--ui-ledge, #D9D9D9),0 0 0 5px rgba(245,165,36,.3);}
+/* (user 2026-12-02) the treasure chest opens like the chests in the films - its lid does not fly off any more: the closed
+   lid gives way to its two parts (the same picture cut at the gold rim, row 281 of 517 = 54.4%): the DOME swings back on
+   its hinge, up over the back edge of the chest, and stays there tilted open; the PADLOCK stays on the front and swings a
+   little; the light and the treasure come out between them */
+.tr-world .tr-chest2 .trc-lidtop,.tr-world .tr-chest2 .trc-lock{opacity:0;}
+.sm-pal-scene.tr-open-chest .trc-lid{animation:none;opacity:0;}
+.sm-pal-scene.tr-open-chest .trc-lidtop{opacity:1;transform-origin:50% 54.4%;animation:trDomeOpen .9s cubic-bezier(.3,.75,.3,1) forwards;}
+@keyframes trDomeOpen{
+  0%{transform:perspective(480px) translateY(0) rotateX(0deg);}
+  45%{transform:perspective(480px) translateY(-4%) rotateX(32deg);}
+  75%{transform:perspective(480px) translateY(-7%) rotateX(48deg) rotate(-1.5deg);}
+  100%{transform:perspective(480px) translateY(-5%) rotateX(42deg) rotate(-1.5deg);}}   /* (its rim rests on the chest's back edge - hinged, not floating) */
+.sm-pal-scene.tr-open-chest .trc-lock{opacity:1;transform-origin:50% 56%;animation:trLockSwing 1.4s ease-out forwards;}
+@keyframes trLockSwing{0%{rotate:0deg;translate:0 0;}25%{rotate:-14deg;translate:0 3px;}50%{rotate:9deg;}72%{rotate:-5deg;}88%{rotate:2deg;}100%{rotate:0deg;translate:0 3px;}}
+@media (prefers-reduced-motion:reduce){
+  .sm-pal-scene.tr-open-chest .trc-lidtop{animation:none;transform:perspective(480px) translateY(-5%) rotateX(42deg);}
+  .sm-pal-scene.tr-open-chest .trc-lock{animation:none;} }

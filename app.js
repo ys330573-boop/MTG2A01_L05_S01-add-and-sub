@@ -5838,6 +5838,9 @@ SlideModules.PALACE_SCENE = {
               `<img class="trc-body" src="${TR_DIR}tr_chest_body.webp" alt="" draggable="false">` +
               `<img class="trc-burst" src="${TR_DIR}fx_chest_burst.webp" alt="" draggable="false">` +
               `<img class="trc-lid" src="${TR_DIR}tr_chest_lid.webp" alt="" draggable="false">` +
+              // (user 2026-12-02) the open chest: the lid's dome swings back on its hinge and stays, the padlock hangs on the front
+              `<img class="trc-lidtop" src="${TR_DIR}tr_chest_lid_top.webp" alt="" draggable="false">` +
+              `<img class="trc-lock" src="${TR_DIR}tr_chest_lock.webp" alt="" draggable="false">` +
             `</div>` +
             `<div class="tr-loot"></div>` +
             `<i class="tr-swshadow"></i><img class="tr-swb" src="${smArt("sw_back")}" alt="" draggable="false"><canvas class="tr-sw"></canvas>` +
