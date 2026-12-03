@@ -687,7 +687,7 @@ function mountTapOptions({slide, host, signalName, stimulus, options, isCorrect,
           scaffold_level: state.scaffoldLevel, latency_ms: Date.now()-state.slideStart });
         _afterWord(()=> setTimeout(()=> completeSlide(true), 700));   // speak the word → then advance (confetti is the reward)
       } else {
-        state.attempts++; cell.classList.add("crossed"); sfxWrongSoft(); setSwMood("tryagain");
+        state.attempts++; cell.classList.add("crossed"); sfxWrongSoft(); setSwMood("tryagain"); smMoodBack();
         // (do NOT count masteryAttempts here — the correct branch counts one attempt PER ITEM.)
         SwiftPAL.emit("answer_wrong", { slide_id: slide.id, phase: slide.phase, attempts: state.attempts });
         // LAYERED SCAFFOLD (A1): L1 re-listen → L2 hint → L3 REVEAL at max_attempts (never stuck).
@@ -1048,7 +1048,7 @@ function makeDraggable(tileEl, onDrop){
 }
 /* shared wrong-drop response for drag/sort/sequence modules: soft buzz + Swiftie try-again pose + the
    authored spoken "try_again". Pre-readers need the SPOKEN recovery, not just the visual spring-back. */
-function dragWrong(slide){ sfxWrongSoft(); setSwMood("tryagain"); play(audioFor(slide, "try_again") || null, ()=>{}); }
+function dragWrong(slide){ sfxWrongSoft(); setSwMood("tryagain"); smMoodBack(); play(audioFor(slide, "try_again") || null, ()=>{}); }
 
 /* shared SUCCESS response — the engine-wide answer-feedback standard (lead-confirmed): side confetti
    cannons + rising sfx + Swiftie celebrates + the authored "correct" VO, then AUTO-ADVANCE. Never a
@@ -3050,7 +3050,7 @@ const SlideModules = {
       img.src = "assets/Images/" + d.image_id + "." + IMG_EXT; img.alt = d.alt_hi || "";
       frame.appendChild(img);
       let done = false;
-      const miss = ()=>{ if(done) return; sfxWrongSoft(); setSwMood("tryagain"); play(audioFor(slide,"try_again")||null,()=>{}); };
+      const miss = ()=>{ if(done) return; sfxWrongSoft(); setSwMood("tryagain"); smMoodBack(); play(audioFor(slide,"try_again")||null,()=>{}); };
       (d.hotspots || []).forEach(h => {
         const hs = document.createElement("button"); hs.className = "tis-hot" + (h.correct ? " correct-hot" : "");
         hs.style.left=h.x+"%"; hs.style.top=h.y+"%"; hs.style.width=h.w+"%"; hs.style.height=h.h+"%";
