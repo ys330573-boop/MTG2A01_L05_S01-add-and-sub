@@ -6343,6 +6343,7 @@ function mountSlideNow(idx){
   // count_intro/explain sequence, which autoPlayChain deliberately skips), else replay the chain.
   $("audioChip").onclick = ()=>{
     if(speakerBusy()) return;   // [speaker busy] grey = no replay until the voice-over is over
+    if(state.locked) return;    // (user 2026-12-03) answered right: once its line is over the speaker plays nothing
     state.audioReplays++;
     SwiftPAL.emit("audio_replay", { slide_id: slide.id, phase: slide.phase, count: state.audioReplays });
     if(replayLastVo()) return;
@@ -6379,6 +6380,7 @@ function mountSlideNow(idx){
     card.insertBefore(inner, card.querySelector(".tut-mascot"));
     card.querySelector(".tut-audio").onclick = ()=>{
       if(speakerBusy()) return;   // [speaker busy]
+      if(state.locked) return;    // (answered right: nothing more to hear)
       state.audioReplays++;
       SwiftPAL.emit("audio_replay", { slide_id: slide.id, phase: slide.phase, count: state.audioReplays, src: "tut_chip" });
       if(replayLastVo()) return;
