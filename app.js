@@ -4697,6 +4697,8 @@ SlideModules.BUILD_SENTENCE = {
         smCelebrate(slide, alive, id, smTokCues(id, [...eq.children], full), revealedAny, () => { smUnlit(eq); eq.classList.add("glow"); });
       } else armIdle();
     };
+    const demoLock = (on) => { busy = on; tray.classList.toggle("sm-demo-lock", on); eq.classList.toggle("sm-demo-lock", on);
+      if(on){ selSlot = null; selTile = null; slots.forEach(z => z.classList.remove("sel")); tiles.forEach(t => t.classList.remove("sel")); } };
     const ghost = (z) => {
       const want = accepts(z)[0], tile = tiles.find(t => !t.classList.contains("used") && t._v === want);
       if(!tile) return;
@@ -4713,7 +4715,9 @@ SlideModules.BUILD_SENTENCE = {
         nh._drag = [nh.animate([{ translate:at, offset:0 }, { translate:at, offset:PRESS / (PRESS + FLY), easing:"cubic-bezier(.45,.05,.3,1)" },
           { translate:"0px 0px", offset:1 }], { duration:PRESS + FLY, fill:"forwards" })];
       }
-      smLater(alive, PRESS, () => smFly(tile, z, FLY, () => { if(!alive()) return; z.classList.add("idle"); smLater(alive, 250, stopNudge); }, { ghost:true, fade:true, fadeEnd:true }));
+      // (user 2026-12-03) while the hand shows the drag, no card can be dragged or tapped
+      demoLock(true);
+      smLater(alive, PRESS, () => smFly(tile, z, FLY, () => { if(!alive()) return; z.classList.add("idle"); smLater(alive, 250, () => { stopNudge(); demoLock(false); }); }, { ghost:true, fade:true, fadeEnd:true }));
     };
     const wrong = (z, tile) => {
       smWrong(slide);
@@ -4772,10 +4776,10 @@ SlideModules.BUILD_SENTENCE = {
     const demo = (next) => {
       const z = slots[0], tile = z && tiles.find(t => t._v === z._spec.accept[0]), nh = $("nudgeHand");
       if(!d.demo || !tile || !nh || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ next(); return; }
-      busy = true; spkHold(true);
+      demoLock(true); spkHold(true);
       const PRESS = 650, FLY = 1500, sc = smScale(), a = tile.getBoundingClientRect(), b = z.getBoundingClientRect();
       const at = `${(((a.left + a.width / 2) - (b.left + b.width / 2)) / sc).toFixed(1)}px ${(((a.top + a.height / 2) - (b.top + b.height / 2)) / sc).toFixed(1)}px`;
-      const end = () => { stopNudge(); busy = false; spkHold(false); next(); };
+      const end = () => { stopNudge(); demoLock(false); spkHold(false); next(); };
       if(!placeNudge(z)){ end(); return; }
       nh._drag = [nh.animate([{ translate:at, offset:0 }, { translate:at, offset:PRESS / (PRESS + FLY), easing:"cubic-bezier(.45,.05,.3,1)" },
         { translate:"0px 0px", offset:1 }], { duration:PRESS + FLY, fill:"forwards" })];

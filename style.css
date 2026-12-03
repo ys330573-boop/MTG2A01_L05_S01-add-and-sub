@@ -3777,3 +3777,7 @@ body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !importan
 .sm-pal-scene.tr-open-chest .trc-body,.sm-pal-scene.tr-open-chest .trc-lid{opacity:0;animation:none;}
 .tr-world .tr-chest2 .trc-lidtop,.tr-world .tr-chest2 .trc-lock{display:none;}
 @media (prefers-reduced-motion:reduce){ .sm-pal-scene.tr-open-chest .trc-anim{animation:none;background-position:100% 0;} }
+
+/* (user 2026-12-03) P1/P2: while the hand shows how to drag (the opening demo, the ghost drag after misses) the cards and
+   the boxes take no touch at all */
+.sm-tray.sm-demo-lock .sm-tile,.sm-eqbox.sm-demo-lock .sm-slot{pointer-events:none !important;cursor:default !important;}
