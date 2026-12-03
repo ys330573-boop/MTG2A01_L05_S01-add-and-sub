@@ -3781,3 +3781,12 @@ body.is-start .nav-btn,body.is-start .stage .nav-btn{visibility:hidden !importan
 /* (user 2026-12-03) P1/P2: while the hand shows how to drag (the opening demo, the ghost drag after misses) the cards and
    the boxes take no touch at all */
 .sm-tray.sm-demo-lock .sm-tile,.sm-eqbox.sm-demo-lock .sm-slot{pointer-events:none !important;cursor:default !important;}
+/* (user 2026-12-03 "better highlight") the shown answer stands out much more: a thick bright-green edge, a light green
+   fill and a strong green glow that breathes with the pulse (G1-G4 signs / sentences, P1/P2 cards, the gate cards) */
+.sm-tile.reveal,.sm-opt.reveal,.sm-doorwrap.staged .sm-tray.parch .sm-tile.reveal{
+  border:5px solid #22C55E !important;background:#EDFCF2 !important;
+  animation:smRevealPulse 1.15s cubic-bezier(.34,.62,.3,1) infinite,smRevealGlow2 1.15s ease-in-out infinite !important;}
+@keyframes smRevealGlow2{
+  0%,100%{box-shadow:0 4px 0 #16A34A,0 0 0 6px rgba(34,197,94,.35),0 0 16px rgba(34,197,94,.45);}
+  35%{box-shadow:0 4px 0 #16A34A,0 0 0 11px rgba(34,197,94,.5),0 0 38px rgba(34,197,94,.75);}}
+@media (prefers-reduced-motion:reduce){ .sm-tile.reveal,.sm-opt.reveal{animation:none !important;box-shadow:0 4px 0 #16A34A,0 0 0 8px rgba(34,197,94,.45) !important;} }
