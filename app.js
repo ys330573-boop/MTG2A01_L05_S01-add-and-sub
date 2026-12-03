@@ -4088,6 +4088,23 @@ function smEmitCorrect(slide, sig, extra){
 function smWrong(slide){
   state.attempts++; sfxWrongSoft(); setSwMood("tryagain");
   SwiftPAL.emit("answer_wrong", { slide_id:slide.id, phase:slide.phase, attempts:state.attempts });
+  smMoodBack();
+}
+/* (user 2026-12-03, as the reference repo MT02A01_L04_S01) after a wrong answer Swiftie does not stay sad: "tryagain" ->
+   after 450 ms "hint" (thinking, while the feedback / hint plays) -> back to her normal self ("point") as soon as the
+   feedback is over (no voice-over, no hint picture, the speaker blue again) - at least ~1 s after the tap. A right answer,
+   a new page or another wrong tap in between takes over. */
+let _moodTok = 0;
+function smMoodBack(){
+  const tok = ++_moodTok, gen = state.mountGen, t0 = performance.now();
+  const mine = () => tok === _moodTok && gen === state.mountGen && (swMood === "tryagain" || swMood === "hint");
+  setTimeout(() => { if(mine() && swMood === "tryagain") setSwMood("hint"); }, 450);
+  const iv = setInterval(() => {
+    if(!mine()){ clearInterval(iv); return; }
+    if(window.__gamePaused || performance.now() - t0 < 1100) return;
+    if(isPlaying || document.body.classList.contains("spk-busy") || document.querySelector(".sm-anim-ov")) return;
+    clearInterval(iv); setSwMood("point");
+  }, 150);
 }
 /* the correct-response beat: confetti + Swiftie cheer + the CR line (with its sync highlights), and the
    slide advances only when the line has FINISHED (never cut at a fixed 1.4 s). */
