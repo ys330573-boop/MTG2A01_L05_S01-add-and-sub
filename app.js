@@ -3306,8 +3306,15 @@ function smRevealHand(el, delay){
   if(!el) return;
   setTimeout(() => {
     if(!el.isConnected || !placeNudge(el)) return;
-    const off = () => { stopNudge(); document.removeEventListener("pointerdown", off, true); };
-    document.addEventListener("pointerdown", off, true);
+    /* (QA 2026-12-03) a tap somewhere else no longer takes the hand away: it stays on the shown answer until THAT is
+       tapped (or used, or the page is answered / left) */
+    const gen = state.mountGen, nh = $("nudgeHand");
+    const off = () => { clearInterval(iv); el.removeEventListener("pointerdown", off, true); stopNudge(); };
+    el.addEventListener("pointerdown", off, true);
+    const iv = setInterval(() => {
+      if(gen !== state.mountGen || !el.isConnected || el.classList.contains("used") || state.locked){ off(); return; }
+      if(nh && !nh.classList.contains("show")){ clearInterval(iv); el.removeEventListener("pointerdown", off, true); }   // (taken over elsewhere)
+    }, 200);
   }, delay == null ? 450 : delay);   // after the wiggle / fade has settled
 }
 
