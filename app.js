@@ -4109,7 +4109,8 @@ function smMoodBack(){
 /* the correct-response beat: confetti + Swiftie cheer + the CR line (with its sync highlights), and the
    slide advances only when the line has FINISHED (never cut at a fixed 1.4 s). */
 function smCelebrate(slide, alive, id, cues, revealed, after){
-  if(!revealed){ sfxCorrect(); confettiCannon(); setSwMood("celebrate"); } else setSwMood("happy");
+  // (user 2026-12-03, as the reference repo) EVERY right tap gets the correct sound and the confetti - after a hint too
+  sfxCorrect(); confettiCannon(); setSwMood(revealed ? "happy" : "celebrate");
   smPlay(id, cues, () => { if(after) after(); smLater(alive, 650, () => completeSlide(!revealed)); });
 }
 /* while an intro/teach sequence is talking the 🔊 chip waits (a replay mid-sequence would cut the chain);
@@ -4882,7 +4883,7 @@ SlideModules.PICK_STORY = {
           state.locked = true; clearInterval(idleIv); c.classList.add("correct"); cards.forEach(x => { if(x !== c) x.classList.add("faded"); });
           smEmitCorrect(slide, "story_pick_correct", { revealed });
           // (user 2026-11-19) picked after the hint (highlight + hand): only the correct SFX, no "शाबाश" line
-          if(revealed){ sfxCorrect(); setSwMood("happy"); smLater(alive, 1300, () => completeSlide(false)); }
+          if(revealed){ sfxCorrect(); confettiCannon(); setSwMood("happy"); smLater(alive, 1300, () => completeSlide(false)); }
           else smCelebrate(slide, alive, d.cr_vo, [], revealed);
           return;
         }
